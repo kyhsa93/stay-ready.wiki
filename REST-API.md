@@ -54,6 +54,26 @@ Content-Type: application/json
 
 오류 본문 예시는 `{"code":"proposal-unavailable","message":"1205호가 선점되었습니다.","changeId":"c-7"}`이다. 이미 승인된 작업에서 외부 응답이 유실되면 변경 건 조회는 200이고 해당 작업은 unknown이다. 서버가 동일 작업 키로 원본 결과를 조회하고 확인된 일시 실패만 재시도한다.
 
+## 서비스 간 변경 요청
+
+지점 운영자는 제안 승인을 호출한다. 아래 경로는 서비스 계정이 각 행의 **수신 서비스**에 호출한다. 각 서비스의 기본 경로는 `/api/v1`이며 P는 같은 지점 경로를 뜻한다. 네 외부 서비스는 MVP에서 모의 API로 동작한다.
+
+| 호출자 → 수신 서비스 | 메서드와 경로 | 요청과 효과 |
+|---|---|---|
+| 원본 연동 어댑터 → StayReady | PUT P/integration-events/{eventId} | 발행자, 이벤트 종류·버전, 발생 시각, 원본 참조와 본문을 전달한다. 영속 수신 후 처리한다. RoomConditionChanged는 해당 객실 예약을 재평가하고, ReservationCancelled는 예정 작업·재시도를 중단한다. |
+| 주기 검사기 → StayReady | PUT P/readiness-checks/{checkId} | localDate로 지점의 당일 검사를 예약한다. 예약별 다섯 조건을 원본과 재대조해 누락 이벤트와 정보 만료를 감지한다. 같은 주기 실행은 같은 checkId를 쓴다. |
+| 객실 변경 → 모의 PMS | PUT P/reservations/{reservationId}/assignment-changes/{operationKey} | expectedReservationVersion, proposalId, roomId, checkInDate, checkOutDate. 승인된 제안만 요청한다. PMS는 최신 예약과 전체 기간 가용성을 확인한 뒤 배정과 새 버전을 확정한다. 경합 시 409다. |
+| 객실 변경 → 모의 출입 관리 | PUT P/access-revocations/{operationKey} | reservationId, assignmentVersion, roomId, grantId. 안내된 객실 고장 시 이전 권한의 회수를 요청한다. 후보 승인 전에도 시작할 수 있다. |
+| 객실 변경 → 모의 출입 관리 | PUT P/access-grants/{operationKey} | reservationId, assignmentVersion, roomId, checkInDate, checkOutDate. 새 배정과 이전 권한 회수가 모두 확인된 뒤 새 객실 권한을 준비한다. |
+| 객실 변경 또는 입실 준비 → 모의 안내 발송 | PUT P/guest-notices/{operationKey} | reservationId, assignmentVersion, roomId, noticeKind. 새 권한 준비 이후 변경 안내를 발송한다. 안내 누락 복구에서도 같은 배정의 같은 안내에는 동일 키를 쓴다. |
+| 입실 준비 → 모의 정비 | PUT P/housekeeping-alerts/{operationKey} | reservationId, roomId, priority, checkInAt. 정비 미완료 예약이 주의·긴급 단계에 진입하면 해당 객실 담당자에게 단계별 한 번 알린다. |
+
+**요청 수락과 처리 결과.** 위 PUT은 최초 리소스 저장 시 201과 Location, 같은 ID·같은 내용의 재전송에는 200과 기존 기록을 반환한다. 같은 ID로 다른 내용을 보내면 409를 반환한다. 수락된 리소스는 동일 URI의 GET으로 조회하며, 본문은 id, status, updatedAt을 포함한다. status는 pending, succeeded, failed 중 하나다. 실패 결과에는 reasonCode와 retryable을 포함한다. 배정 성공은 확정 예약 버전과 객실 ID, 권한 작업 성공은 권한 ID, 발송 성공은 발송 기록 ID를 함께 반환한다.
+
+**결과 불명 복구.** 응답을 잃으면 호출자는 작업 상태를 unknown으로 두고 원본에 같은 URI로 조회한다. 저장된 성공은 재사용하고, 조회까지 실패하면 후속 작업을 보류한다. 원본이 미접수를 확정하면 같은 키로 전달한다. 확인된 일시 실패의 재시도는 같은 논리 작업에서 수행하고 실제 성공 효과는 한 번만 허용한다. 취소된 예약의 예정 작업은 실행 직전에도 걸러낸다.
+
+**고장부터 안내까지.** 고장 이벤트 수신 → 입실 준비의 배정 문제 식별 → 변경 건과 제안 생성 → 운영자 승인 → PMS 배정 변경 순서로 진행한다. 이전 권한 회수는 고장 확인 시 병행한다. 배정 성공과 회수 성공이 모두 도착하면 새 권한 준비 → 변경 안내 → 최신 상태 재검증으로 이어진다. 변경 건 생성과 제안 폐기는 도메인 이벤트 처리 중 일어나며, 고객 안내 성공만으로 준비 완료 상태를 기록하지 않는다. [객체별 동작](Domain-Model) · [이벤트별 발행자와 수신자](Domain-Events)
+
 ## 자동 처리와 효과 검증
 
 원본 이벤트 수신과 주기 검사가 판정·후보 제안·권한 회수·담당자 알림·누락 안내 복구를 시작한다. 운영 화면은 예약 상세, 변경 건, 이력에서 결과를 읽는다. PMS 취소 후에는 대기 명령을 중단하고 지연 이벤트로 재개하지 않는다. 서비스 간 전달과 중복 처리 규칙은 [통합 이벤트 계약](Domain-Events)에 정의한다.
