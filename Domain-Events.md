@@ -35,8 +35,8 @@
 ## 전달과 복구
 
 - **식별과 계약 버전.** 공통 봉투에는 eventId, eventType, schemaVersion, producer, occurredAt, 지점 ID, 원본 대상 ID·버전을 둔다. 예약 버전과 정비 원본 버전은 각 소유자 안에서만 비교한다. 버전을 제공하지 않는 원본은 관측 시각을 기록하고 최신 상태를 조회한다. 원인 이벤트 또는 명령 ID와 변경 건 ID는 연결 가능한 경우 함께 전달한다. 출입 비밀값이나 실제 안내 본문은 계약에 넣지 않는다.
-- **커밋과 발행.** 발행 측은 상태 전이와 통합 이벤트 발행 예정 기록(outbox)을 같은 트랜잭션으로 저장한다. 롤백된 전이는 발행하지 않는다. 전달 실패 시 같은 eventId로 재발행한다. 수신 측은 처리한 eventId, 로컬 상태 변경, 후속 명령의 예정 기록을 함께 커밋한다.
-- **중복과 역순.** eventId는 메시지 재전송을, 작업 키는 이벤트·명령 응답·주기 검사에서 같은 외부 작업을 다시 시작하는 일을 막는다. 서로 다른 원본 사이에 전역 순서를 가정하지 않는다. 과거 버전은 최신 판정을 되돌리지 않는다. 뒤늦게 확인된 과거 작업의 실제 결과는 해당 작업 이력에만 연결하고 취소된 후속 작업을 되살리지 않는다.
+- **커밋과 발행.** 발행 측은 상태 전이와 통합 이벤트 발행 예정 기록(outbox)을 같은 트랜잭션으로 저장한다. 롤백된 전이는 발행하지 않는다. 전달 실패 시 같은 eventId로 재발행한다. 수신 측은 (subscriber, producer, eventId) 처리 기록, 로컬 상태 변경, 후속 명령의 예정 기록을 함께 커밋한다.
+- **중복과 역순.** (producer, eventId)는 메시지 재전송을, 작업 키는 이벤트·명령 응답·주기 검사에서 같은 외부 작업을 다시 시작하는 일을 막는다. 서로 다른 원본 사이에 전역 순서를 가정하지 않는다. 과거 버전은 최신 판정을 되돌리지 않는다. 뒤늦게 확인된 과거 작업의 실제 결과는 해당 작업 이력에만 연결하고 취소된 후속 작업을 되살리지 않는다.
 - **응답 유실.** 시간 초과는 외부 실패 확정이 아니다. 동일 작업 키로 결과를 조회하고, 확인된 일시 실패만 재시도한다. 취소 여부와 최신 배정을 명령 실행 직전에 다시 확인한다. 작업 성공 이벤트와 질의 응답이 경합해도 후속 명령은 한 번만 생성한다.
 
 ## 계약 인수 기준
@@ -51,4 +51,24 @@
 
 ## 최종 검사 결과의 전달
 
-GuestNoticeDispatched에 연결된 준비 검사를 마치면 ReadinessCase는 판정이 이전과 같아도 검사 완료 사실을 기록한다. 입실 준비가 발행하는 통합 이벤트 ReadinessCheckCompleted의 본문은 checkId, 예약 참조, assignmentVersion, 발송 기록 ID, 판정(ready, not-ready, excluded), 사유, checkedAt이다. 객실 변경은 자신이 기다리는 발송 기록과 배정 버전에 맞는 결과만 적용한다. ready는 completed, not-ready는 사유와 함께 blocked, 제외 사유가 취소이면 cancelled로 전이한다. TC-25처럼 근거가 복원되면 같은 배정·발송 기록에 연결된 최신 재검사로 completed가 될 수 있다. 이미 처리한 검사나 이전 시각의 결과로 단계를 되돌리지 않는다. 취소는 종결 상태다.
+GuestNoticeDispatched에 연결된 준비 검사를 마치면 ReadinessCase는 판정이 이전과 같아도 검사 완료 사실을 기록한다. 입실 준비가 발행하는 통합 이벤트 ReadinessCheckCompleted의 본문은 checkId, 예약 참조, assignmentVersion, 발송 기록 ID, 판정(ready, not-ready, excluded), 사유, checkGeneration, checkedAt이다. 객실 변경은 자신이 기다리는 발송 기록과 배정 버전에 맞는 결과만 적용한다. ready는 completed, not-ready는 사유와 함께 blocked, 제외 사유가 취소이면 cancelled로 전이한다. TC-25처럼 근거가 복원되면 같은 배정·발송 기록에 연결된 최신 재검사로 completed가 될 수 있다. 예약별 검사 시작 전에 단조 증가하는 checkGeneration을 부여한다. 최신 세대만 준비 판정과 후속 명령을 커밋할 수 있다. 변경 건도 동일 배정·발송에 이미 적용한 세대 이하를 무시한다. checkedAt은 표시용이다. 원본 자체가 이미 적용한 버전보다 오래된 경우에는 새 검사에서도 그 근거를 채택하지 않고 재조회한다. 취소는 종결 상태다.
+
+## 웹훅 v1 JSON 필드
+
+봉투의 eventId, eventType, producer, propertyId, sourceId는 비어 있지 않은 문자열, schemaVersion은 정수 1, occurredAt은 오프셋 포함 RFC 3339 문자열, data는 객체다. sourceVersion은 비음수 정수 또는 null이다. null이면 data.observedAt(RFC 3339)이 필수다. 아래 ID·상태는 문자열, Version 필드는 비음수 정수, 날짜는 지점 현지 YYYY-MM-DD, 시각은 RFC 3339다. 각 행의 필드는 필수이며 예외는 표에 명시했다. propertyId는 봉투에서 상속한다. 본문 대상과 sourceId 불일치 또는 본문에 명시한 지점과 봉투 지점의 불일치는 400이다.
+
+| eventType | sourceId에 해당하는 data 필드 | 나머지 data 필드 |
+|---|---|---|
+| ReservationChanged | reservationId | reservationVersion, status(confirmed), checkInAt, checkInDate, checkOutDate |
+| ReservationCancelled | reservationId | reservationVersion, status(cancelled), checkInAt, checkInDate, checkOutDate |
+| AssignmentChanged | reservationId | reservationVersion, assignmentVersion, previousRoomId, roomId, checkInDate, checkOutDate. 이전·현재 객실이 없으면 각각 null. 명령 결과일 때 operationKey 필수 |
+| RoomConditionChanged | roomId | cleaned, inspected, outOfService는 불리언 |
+| AccessGrantPrepared | grantId | reservationId, roomId, assignmentVersion, operationKey(명령 결과일 때 필수) |
+| AccessGrantRevoked | grantId | reservationId, roomId, assignmentVersion, operationKey(명령 결과일 때 필수) |
+| GuestNoticeDispatched | noticeId | reservationId, roomId, assignmentVersion, operationKey, dispatchedAt |
+
+선택 필드는 해당되지 않으면 생략한다. operationKey는 문자열이다. sourceVersion은 sourceId의 원본 변경 순서이며, reservationVersion과 assignmentVersion은 각각 예약 사실과 배정 적용 범위의 버전이다.
+
+## 명령 응답과 웹훅의 도착 경합
+
+같은 작업 키·대상·배정에 원본 성공 웹훅이 먼저 도착하면 해당 작업을 성공으로 확정한다. 이후 도착한 접수 응답(pending) 또는 전송 시간 초과는 이미 확인한 성공을 되돌리지 않는다. 성공과 영구 실패처럼 양립할 수 없는 최종 결과가 도착하면 후속 명령을 중복 생성하지 않고 원본 작업 GET으로 대조해 이력을 남긴다. 예약 취소 반영 시 진행 중인 검사의 커밋 권한도 무효화한다. 취소 전 시작한 검사는 실행 기록에 excluded를 남기고 준비 완료나 신규 작업을 발행하지 않는다.

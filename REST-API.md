@@ -4,7 +4,7 @@
 
 ## 경로와 공통 표현
 
-아래 표의 경로 앞에 `/api/v1`을 붙인다. ID는 불투명한 문자열이다. 객실은 지점과 객실 ID로 식별하고 호수는 표시용으로만 사용한다. 시각은 오프셋이 있는 RFC 3339 문자열로, 당일은 지점 현지 날짜로 표현한다. 요청·응답 본문은 JSON이다. 목록은 `items`와 `nextCursor`를 반환하며 마지막 페이지의 커서는 null이다. 목록 요청은 선택적으로 `cursor`와 `limit`(기본 50, 최대 100)을 받는다. 조회는 외부 변경 명령을 발생시키지 않는다.
+이미 /api/v1로 시작하는 예시와 웹훅 경로는 완전 경로다. 나머지 표의 경로에는 /api/v1을 한 번 붙인다. ID는 불투명한 문자열이다. 객실은 지점과 객실 ID로 식별하고 호수는 표시용으로만 사용한다. 시각은 오프셋이 있는 RFC 3339 문자열로, 당일은 지점 현지 날짜로 표현한다. 요청·응답 본문은 JSON이다. 목록은 `items`와 `nextCursor`를 반환하며 마지막 페이지의 커서는 null이다. 목록 요청은 선택적으로 `cursor`와 `limit`(기본 50, 최대 100)을 받는다. 조회는 외부 변경 명령을 발생시키지 않는다.
 
 ## 운영 화면
 
@@ -31,7 +31,7 @@ Idempotency-Key: check-request-871
 Content-Length: 0
 ```
 
-서버는 실행 기록을 저장하고 201과 Location을 반환한다. 예시 Location은 `/api/v1/properties/p-1/reservations/r-42/readiness-checks/ch-871`이다. 호출자는 같은 의도의 재전송에 같은 Idempotency-Key를 사용한다. 같은 지점·예약에서 같은 키를 재사용하면 기존 실행을 200으로 반환하고, 새 검사를 시작하려면 새 키를 쓴다.
+서버는 실행 기록을 저장하고 201과 Location을 반환한다. 예시 Location은 `/api/v1/properties/p-1/reservations/r-42/readiness-checks/ch-871`이다. 호출자는 같은 의도의 재전송에 같은 Idempotency-Key를 사용한다. 인증과 지점 접근 확인 후 당일 대상 검사보다 먼저 같은 지점·예약의 기존 요청 키를 찾는다. 수락 후 취소됐어도 같은 키면 기존 Location을 반환하고, 새 키로 취소 예약을 요청하면 404다. 같은 지점·예약에서 같은 키를 재사용하면 기존 실행을 200으로 반환하고, 새 검사를 시작하려면 새 키를 쓴다.
 
 Location에 GET하면 200과 id, status(pending, completed, failed), requestedAt을 반환한다. 완료 시 checkedAt과 해당 실행의 readiness·conditions를, 실행 자체가 실패하면 reasonCode를 제공한다. 원본의 일부를 확인할 수 있어도 나머지 근거가 만료됐다면 실행은 완료될 수 있으며 해당 조건은 unknown, 판정은 not-ready다. 검사 도중 취소가 확인되면 결과는 excluded이고 후속 작업은 중단한다. 예약 이력 경로에 실행 기록을 두므로 당일 목록에서 제외된 뒤에도 조회할 수 있다.
 
@@ -97,7 +97,7 @@ Content-Type: application/json
 }
 ```
 
-각 서비스의 producer는 경로 마지막 이름과 일치한다. 이벤트별 data는 [통합 이벤트 계약](Domain-Events)을 따른다. 원본 버전을 제공하지 않는 경우 sourceVersion은 null이며 data에 observedAt을 포함한다.
+인증 실패는 401, 인증된 주체와 경로·producer·지점 권한 불일치는 403이다. 그 검사를 통과한 발신자가 자기 경로에 허용되지 않은 eventType을 보내면 400이다. 같은 내용은 검증된 전체 JSON 값의 동등성으로 판단한다. 객체 키 순서와 공백은 무관하고 배열 순서는 보존한다. 중복 객체 키는 400이다. 409는 기존 수신 기록을 보존한다. 각 서비스의 producer는 경로 마지막 이름과 일치한다. 이벤트별 data는 [통합 이벤트 계약](Domain-Events)을 따른다. 원본 버전을 제공하지 않는 경우 sourceVersion은 null이며 data에 observedAt을 포함한다.
 
 - **202 Accepted**는 이벤트를 수신함에 영속 저장했다는 뜻이다. 응답 본문은 eventId를 반환한다. 후속 업무 처리는 비동기이며, 처리 중 장애가 나면 저장된 이벤트부터 재개한다.
 - 같은 (producer, eventId)와 내용의 재전송에는 같은 202를 반환한다. 같은 ID에 다른 내용은 409다. 자격 증명이 없거나 유효하지 않으면 401, 발신 권한 불일치는 403, 잘못된 형식·버전·이벤트 종류는 400이다. 거절된 요청은 업무 처리를 시작하지 않는다.
@@ -116,7 +116,7 @@ Content-Type: application/json
 | 객실 변경 또는 입실 준비 → 모의 안내 발송 | PUT P/guest-notices/{operationKey} | reservationId, assignmentVersion, roomId, noticeKind. 새 권한 준비 이후 변경 안내를 발송한다. 안내 누락 복구에서도 같은 배정의 같은 안내에는 동일 키를 쓴다. |
 | 입실 준비 → 모의 정비 | PUT P/housekeeping-alerts/{operationKey} | reservationId, roomId, priority, checkInAt. 정비 미완료 예약이 주의·긴급 단계에 진입하면 해당 객실 담당자에게 단계별 한 번 알린다. |
 
-**요청 수락과 처리 결과.** 위 PUT은 최초 리소스 저장 시 201과 Location, 같은 ID·같은 내용의 재전송에는 200과 기존 기록을 반환한다. 같은 ID로 다른 내용을 보내면 409를 반환한다. 수락된 리소스는 동일 URI의 GET으로 조회하며, 본문은 id, status, updatedAt을 포함한다. status는 pending, succeeded, failed 중 하나다. 실패 결과에는 reasonCode와 retryable을 포함한다. 배정 성공은 확정 예약 버전과 객실 ID, 권한 작업 성공은 권한 ID, 발송 성공은 발송 기록 ID를 함께 반환한다.
+**요청 수락과 처리 결과.** 위 PUT은 최초 리소스 저장 시 201과 Location, 같은 ID·같은 내용의 재전송에는 200과 기존 기록을 반환한다. 같은 ID로 다른 내용을 보내면 409를 반환한다. 수락된 리소스는 동일 URI의 GET으로 조회하며, 본문은 id, status, updatedAt을 포함한다. status는 pending, succeeded, failed 중 하나다. 실패 결과에는 reasonCode와 retryable을 포함한다. 배정 성공은 해당 작업이 확정한 reservationVersion, assignmentVersion과 roomId, 권한 작업 성공은 권한 ID, 발송 성공은 발송 기록 ID를 함께 반환한다.
 
 **결과 불명 복구.** 응답을 잃으면 호출자는 작업 상태를 unknown으로 두고 원본에 같은 URI로 조회한다. 저장된 성공은 재사용하고, 조회까지 실패하면 후속 작업을 보류한다. 원본이 미접수를 확정하면 같은 키로 전달한다. 확인된 일시 실패의 재시도는 같은 논리 작업에서 수행하고 실제 성공 효과는 한 번만 허용한다. 취소된 예약의 예정 작업은 실행 직전에도 걸러낸다.
 
@@ -126,7 +126,7 @@ Content-Type: application/json
 
 원본 이벤트 수신과 주기 검사가 판정·후보 제안·권한 회수·담당자 알림·누락 안내 복구를 시작한다. 운영 화면은 예약 상세, 변경 건, 이력에서 결과를 읽는다. PMS 취소 후에는 대기 명령을 중단하고 지연 이벤트로 재개하지 않는다. 서비스 간 전달과 중복 처리 규칙은 [통합 이벤트 계약](Domain-Events)에 정의한다.
 
-시연 결과는 `GET /api/v1/evaluation-runs/{runId}`로 조회한다. 저장된 실험은 200으로 runId, sampleSize, comparisons, cases를 반환한다. comparisons에는 조건별 예외 비율·검토 시간, 운영 방식, 다섯 지표의 numerator·denominator·value가 들어간다. value는 비율(0.8은 80%)이며 분모가 0이면 null이다. cases는 잘못된 안내·미탐 사례의 예약 ID, 발생 시각, 기대값, 관측값을 담는다. 없는 실험 ID는 404다.
+시연 결과는 `GET /api/v1/evaluation-runs/{runId}`로 조회한다. 저장된 실험은 200으로 runId, sampleSize, comparisons, cases를 반환한다. comparisons에는 조건별 예외 비율·검토 시간, 운영 방식, 다섯 지표의 numerator·denominator·value가 들어간다. value는 비율(0.8은 80%)이며 분모가 0이면 null이다. cases는 실험 정답표의 problemId와 reservationId를 함께 사용한다. 실제 문제가 없는 오탐은 problemId=null이며 예약별로 집계한다. 잘못된 안내는 noticeId로 발송을 식별한다. 사례별로 예약 ID, 발생 시각, 기대값, 관측값을 담는다. 없는 실험 ID는 404다.
 
 ## 계약 검증 사례
 
@@ -140,7 +140,7 @@ Content-Type: application/json
 
 ## 모의 원본 조회
 
-각 모의 서비스의 /api/v1 아래에서 P는 지점 경로다. 아래 GET은 작업 키 없이 현재 사실을 조회한다. 응답에는 sourceVersion과 observedAt을 포함한다. 목록은 모든 페이지를 읽은 뒤 완전성을 판단한다. 만료·503·불완전한 목록은 unknown이다. 정상 응답의 빈 목록만 해당 시점의 대상 없음으로 해석한다.
+각 모의 서비스의 /api/v1 아래에서 P는 지점 경로다. 아래 GET은 작업 키 없이 현재 사실을 조회한다. 응답에는 sourceVersion과 observedAt을 포함한다. 첫 페이지가 목록 전체의 snapshotId를 반환하고 다음 커서는 그 스냅샷에 묶인다. 모든 페이지가 같은 snapshotId로 끝나야 완전하다. 만료된 커서는 409 snapshot-expired다. 식별자가 달라지거나 만료되면 수집분을 버리고 첫 페이지부터 다시 읽으며 그동안 판정은 unknown이다. 만료·503·불완전한 목록은 unknown이다. 정상 응답의 빈 목록만 해당 시점의 대상 없음으로 해석한다.
 
 | 소유자 · GET 경로 | 입력 | 응답의 업무 필드 |
 |---|---|---|
@@ -149,12 +149,16 @@ Content-Type: application/json
 | PMS · P/available-rooms | grade, checkInDate, checkOutDate | 전체 기간 가용 후보의 roomId, grade. 정비 원본 결과와 교차 확인한다. |
 | 정비 · P/rooms/{id}/condition | 객실 ID | cleaned, inspected, outOfService, assigneeId |
 | 출입 · P/grants | reservationId, 선택적 assignmentVersion | grantId, roomId, assignmentVersion, status. 이전 권한 정리 시 모든 관련 버전을 조회한다. |
-| 안내 · P/notices | reservationId, assignmentVersion | 발송 기록별 noticeId, roomId, status, dispatchedAt |
+| 안내 · P/notices | reservationId, assignmentVersion | 작업별 operationKey, roomId, status(pending/succeeded/failed), retryable(실패 시), noticeId·dispatchedAt(성공 시) |
 
 ## 작업 결과와 접근 범위
 
-외부 작업 리소스 URI를 W라고 할 때 GET W와 동일 본문 PUT W는 저장된 결과를 반환한다. 확인된 일시 실패에만 PUT W/retry-attempts/{attemptNo}로 다음 시도를 예약한다. 번호는 마지막 시도 번호+1이며 동일 번호는 최초 201, 재전송 200이다. 작업 키별로 원자적으로 한 시도만 활성화하고 이미 성공·취소·영구 실패한 작업의 새 시도는 409로 거절한다. 모든 시도는 같은 논리 작업 키를 사용한다.
+외부 작업 리소스 URI를 W라고 할 때 GET W와 동일 본문 PUT W는 저장된 결과를 반환한다. 확인된 일시 실패에만 PUT W/retry-attempts/{attemptNo}로 다음 시도를 예약한다. GET W는 lastAttemptNo를 반환한다(최초 실행 0). 기존 시도 URI에 동일 요청이면 현재 작업이 종료됐어도 200을 먼저 반환한다. 새 번호는 마지막 시도 번호+1이며 동일 번호는 최초 201, 재전송 200이다. 작업 키별로 원자적으로 한 시도만 활성화하고 이미 성공·취소·영구 실패한 작업의 새 시도는 409로 거절한다. 모든 시도는 같은 논리 작업 키를 사용한다.
 
 변경 건 operations.status는 scheduled(인계 전), in-flight(인계 또는 외부 pending), unknown(처리 결과 불명), succeeded, transient-failure, permanent-failure, cancelled(인계 전 취소)다. 외부 failed는 retryable 값으로 두 실패 상태 중 하나에 대응한다. 취소 뒤 도착한 외부 성공은 해당 작업 이력에만 반영한다.
 
 지점 접근권부터 검사한다. 권한 없는 지점은 403, 권한 있는 지점 안에서 찾을 수 없는 예약·제안·검사 ID는 404다. 실험 조회에는 평가 결과 열람 권한이 필요하다. 권한이 없으면 403, 해당 권한이 있어도 결과에 포함된 모든 지점을 열람할 수 없거나 runId가 없으면 404다.
+
+발송 복구는 배정 버전별 전체 목록과 해당 작업 GET을 대조한다. pending이면 기다리고 succeeded이면 성공을 재사용한다. failed면 retryable=true일 때만 다음 시도를 예약한다. 완전한 목록에 기록이 없고 해당 키의 작업도 미접수(404)로 확인되면 원래 키로 한 번 요청한다. 조회 실패·버전 불일치·서로 모순되는 결과는 unknown으로 보류하고 재조회한다.
+
+PMS 명령 응답이 유실되면 작업 GET에 저장된 확정 결과와 현재 예약 원본을 대조한다. 두 배정 버전이 일치할 때만 다음 단계로 진행한다. 현재 배정이 더 최신이면 과거 성공은 이력에만 남기고 오래된 권한·안내 생성을 중단한 뒤 최신 배정으로 재평가한다.
