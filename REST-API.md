@@ -54,9 +54,9 @@ Content-Type: application/json
 {"changeId":"c-7","proposalId":"q-3","roomId":"room-1205","expectedReservationVersion":12,"approvedAt":"2026-12-15T15:32:00+09:00","changeHref":"/api/v1/properties/p-1/room-changes/c-7"}
 ```
 
-서버는 승인 직전에 예약 버전과 후보의 등급·전 기간 가용성·고장·정비 상태를 확인한다. 같은 변경 건에서 경쟁하는 승인은 하나만 수락한다. 승인 기록과 PMS 명령 예정 기록을 함께 저장하며, PMS는 실제 배정 시에도 버전과 가용성을 검사한다. 승인 응답은 운영자의 결정이 저장됐다는 뜻이다. 이후 진행 상황은 changeHref에서 조회한다.
+서버는 승인 직전에 예약 버전과 후보의 등급·전 기간 가용성·고장·정비 상태를 확인한다. 같은 변경 건에서 동시에 실행할 승인은 하나만 수락한다. 저장 후 PMS가 선점으로 거절하면 기존 승인은 감사 기록으로 유지하고 제안을 superseded로 표시한다. 새 후보는 새 승인 URI를 사용한다. 승인 기록과 PMS 명령 예정 기록을 함께 저장하며, PMS는 실제 배정 시에도 버전과 가용성을 검사한다. 승인 응답은 운영자의 결정이 저장됐다는 뜻이다. 이후 진행 상황은 changeHref에서 조회한다.
 
-변경 단계(stage)는 후보 검토(review), 배정·회수 확인 대기(awaiting-confirmations), 새 권한 준비(preparing-access), 변경 안내(dispatching-notice), 재검증(rechecking), 처리 완료(completed), 보류(blocked), 취소(cancelled)로 표시한다. operations는 배정과 이전 권한 회수를 별개로 보여 준다. 두 결과가 모두 성공해야 새 권한을 준비한다. 최종 입실 가능 여부는 예약 상세의 최신 readiness에서 확인한다.
+변경 단계(stage)는 후보 검토(review), 배정·회수 확인 대기(awaiting-confirmations), 새 권한 준비(preparing-access), 변경 안내(dispatching-notice), 재검증(rechecking), 처리 완료(completed), 보류(blocked), 취소(cancelled)로 표시한다. operations는 배정과 이전 권한 회수를 별개로 보여 준다. 배정 성공과 이전 권한 정리(대상 없음 확인 또는 전부 회수)가 확인돼야 새 권한을 준비한다. 최종 입실 가능 여부는 예약 상세의 최신 readiness에서 확인한다.
 
 ## 오류와 복구
 
@@ -79,7 +79,7 @@ Content-Type: application/json
 | 주기 검사기 → StayReady | PUT P/readiness-checks/{checkId} | localDate로 지점의 당일 검사를 예약한다. 예약별 다섯 조건을 원본과 재대조해 누락 이벤트와 정보 만료를 감지한다. 같은 주기 실행은 같은 checkId를 쓴다. |
 | 객실 변경 → 모의 PMS | PUT P/reservations/{reservationId}/assignment-changes/{operationKey} | expectedReservationVersion, proposalId, roomId, checkInDate, checkOutDate. 승인된 제안만 요청한다. PMS는 최신 예약과 전체 기간 가용성을 확인한 뒤 배정과 새 버전을 확정한다. 경합 시 409다. |
 | 객실 변경 → 모의 출입 관리 | PUT P/access-revocations/{operationKey} | reservationId, assignmentVersion, roomId, grantId. 안내된 객실 고장 시 이전 권한의 회수를 요청한다. 후보 승인 전에도 시작할 수 있다. |
-| 객실 변경 → 모의 출입 관리 | PUT P/access-grants/{operationKey} | reservationId, assignmentVersion, roomId, checkInDate, checkOutDate. 새 배정과 이전 권한 회수가 모두 확인된 뒤 새 객실 권한을 준비한다. |
+| 객실 변경 → 모의 출입 관리 | PUT P/access-grants/{operationKey} | reservationId, assignmentVersion, roomId, checkInDate, checkOutDate. 새 배정과 이전 권한 정리가 확인된 뒤 새 객실 권한을 준비한다. |
 | 객실 변경 또는 입실 준비 → 모의 안내 발송 | PUT P/guest-notices/{operationKey} | reservationId, assignmentVersion, roomId, noticeKind. 새 권한 준비 이후 변경 안내를 발송한다. 안내 누락 복구에서도 같은 배정의 같은 안내에는 동일 키를 쓴다. |
 | 입실 준비 → 모의 정비 | PUT P/housekeeping-alerts/{operationKey} | reservationId, roomId, priority, checkInAt. 정비 미완료 예약이 주의·긴급 단계에 진입하면 해당 객실 담당자에게 단계별 한 번 알린다. |
 
@@ -104,3 +104,24 @@ Content-Type: application/json
 | 추천 후 선점 또는 검수 철회 → 승인 | 409, 해당 후보의 PMS 변경과 안내 0건 | SC-03, TC-21 |
 | 예약 취소 → 목록·이력 조회 | 당일 목록에서 제외되고 이력에는 취소와 보류된 작업이 남는다. | SC-06, TC-23 |
 | 실험 결과 조회 | 정시 집계 검산 표본의 분자 2, 분모 3. 분모 0인 지표는 산출 불가 | TC-19 |
+
+## 모의 원본 조회
+
+각 모의 서비스의 /api/v1 아래에서 P는 지점 경로다. 아래 GET은 작업 키 없이 현재 사실을 조회한다. 응답에는 sourceVersion과 observedAt을 포함한다. 목록은 모든 페이지를 읽은 뒤 완전성을 판단한다. 만료·503·불완전한 목록은 unknown이다. 정상 응답의 빈 목록만 해당 시점의 대상 없음으로 해석한다.
+
+| 소유자 · GET 경로 | 입력 | 응답의 업무 필드 |
+|---|---|---|
+| PMS · P/reservations | arrivalDate | 예약별 id, status, reservationVersion, checkInAt, checkOutDate, requiredRoomGrade |
+| PMS · P/reservations/{id} | 예약 ID | 같은 예약 필드와 assignmentVersion, 기간별 roomId·시작일·종료일, 중복 기간 |
+| PMS · P/available-rooms | grade, checkInDate, checkOutDate | 전체 기간 가용 후보의 roomId, grade. 정비 원본 결과와 교차 확인한다. |
+| 정비 · P/rooms/{id}/condition | 객실 ID | cleaned, inspected, outOfService, assigneeId |
+| 출입 · P/grants | reservationId, 선택적 assignmentVersion | grantId, roomId, assignmentVersion, status. 이전 권한 정리 시 모든 관련 버전을 조회한다. |
+| 안내 · P/notices | reservationId, assignmentVersion | 발송 기록별 noticeId, roomId, status, dispatchedAt |
+
+## 작업 결과와 접근 범위
+
+외부 작업 리소스 URI를 W라고 할 때 GET W와 동일 본문 PUT W는 저장된 결과를 반환한다. 확인된 일시 실패에만 PUT W/retry-attempts/{attemptNo}로 다음 시도를 예약한다. 번호는 마지막 시도 번호+1이며 동일 번호는 최초 201, 재전송 200이다. 작업 키별로 원자적으로 한 시도만 활성화하고 이미 성공·취소·영구 실패한 작업의 새 시도는 409로 거절한다. 모든 시도는 같은 논리 작업 키를 사용한다.
+
+변경 건 operations.status는 scheduled(인계 전), in-flight(인계 또는 외부 pending), unknown(처리 결과 불명), succeeded, transient-failure, permanent-failure, cancelled(인계 전 취소)다. 외부 failed는 retryable 값으로 두 실패 상태 중 하나에 대응한다. 취소 뒤 도착한 외부 성공은 해당 작업 이력에만 반영한다.
+
+지점 접근권부터 검사한다. 권한 없는 지점은 403, 권한 있는 지점 안에서 찾을 수 없는 예약·제안·검사 ID는 404다. 실험 조회에는 평가 결과 열람 권한이 필요하다. 권한이 없으면 403, 해당 권한이 있어도 결과에 포함된 모든 지점을 열람할 수 없거나 runId가 없으면 404다.
