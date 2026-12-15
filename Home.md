@@ -76,3 +76,5 @@
 [도메인 이벤트와 통합 이벤트](Domain-Events)
 
 [운영 화면과 객실 변경 REST API](REST-API)
+
+[MVP 데이터베이스 DDL과 실행 방법](Database-DDL)
