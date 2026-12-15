@@ -1,6 +1,6 @@
 # StayReady REST API v1
 
-지점 운영자는 당일 입실 현황을 조회하고, 문제가 있는 예약의 처리 근거를 확인한 뒤 제안된 객실 변경을 승인한다. 이 문서는 MVP 구현을 위한 HTTP 계약이다. 예약 생성·취소의 원본은 PMS이며, 지점 운영자가 StayReady에서 수행하는 변경은 제안 승인이다. [요구사항](MVP-Requirements) · [도메인 모델](Domain-Model) · [이벤트 계약](Domain-Events)
+지점 운영자는 당일 입실 현황을 조회하고, 문제가 있는 예약의 처리 근거를 확인한 뒤 제안된 객실 변경을 승인한다. 이 문서는 MVP 구현을 위한 HTTP 계약이다. 예약 생성·취소의 원본은 PMS이며, 지점 운영자는 예약의 준비 상태 재평가를 요청하고 객실 변경 제안을 승인할 수 있다. [요구사항](MVP-Requirements) · [도메인 모델](Domain-Model) · [이벤트 계약](Domain-Events)
 
 ## 경로와 공통 표현
 
@@ -20,6 +20,22 @@
 | GET P/room-changes/{changeId} | 변경 건 ID | 200. reservationId, stage, blockedReason, proposals, operations. 각 제안에는 id, roomId, roomLabel, expectedReservationVersion, status가 있다. 작업별 kind, status, lastUpdatedAt을 제공한다. |
 
 예약 상세의 conditions는 reservation, assignment, housekeeping, access, notice 다섯 항목을 항상 포함한다. 각 항목의 status는 met, unmet, unknown 중 하나이며 reasonCode, lastConfirmedAt을 함께 제공한다. 확인 이력이 없으면 lastConfirmedAt은 null이다. 오래된 근거는 unknown으로 반환하고 전체 준비 완료를 해제한다. priority 값은 normal, watch, urgent다. 예를 들어 16시 입실 전 검수가 끝나지 않았다면 15:30의 정비 조건은 unmet이고 예약의 priority는 urgent다.
+
+## 예약별 준비 상태 재평가
+
+운영자가 예약 상세에서 재평가를 요청하면 서버가 최신 예약·배정·정비·출입·발송 근거를 다시 확인한다. 호출자가 준비 여부나 원본 이벤트 본문을 지정할 필요는 없다.
+
+```http
+POST /api/v1/properties/p-1/arrivals/r-42/readiness-checks
+Idempotency-Key: check-request-871
+Content-Length: 0
+```
+
+서버는 실행 기록을 저장하고 201과 Location을 반환한다. 예시 Location은 `/api/v1/properties/p-1/reservations/r-42/readiness-checks/ch-871`이다. 호출자는 같은 의도의 재전송에 같은 Idempotency-Key를 사용한다. 같은 지점·예약에서 같은 키를 재사용하면 기존 실행을 200으로 반환하고, 새 검사를 시작하려면 새 키를 쓴다.
+
+Location에 GET하면 200과 id, status(pending, completed, failed), requestedAt을 반환한다. 완료 시 checkedAt과 해당 실행의 readiness·conditions를, 실행 자체가 실패하면 reasonCode를 제공한다. 원본의 일부를 확인할 수 있어도 나머지 근거가 만료됐다면 실행은 완료될 수 있으며 해당 조건은 unknown, 판정은 not-ready다. 검사 도중 취소가 확인되면 결과는 excluded이고 후속 작업은 중단한다. 예약 이력 경로에 실행 기록을 두므로 당일 목록에서 제외된 뒤에도 조회할 수 있다.
+
+정비 변경 등 원본 이벤트를 받은 핸들러도 영향받은 예약에 같은 재평가 로직을 호출한다. 취소 작업 중단과 권한 회수 확인 등 이벤트 고유의 처리는 해당 컨텍스트가 맡는다. 지점의 모든 당일 예약을 검사하는 주기 작업은 아래의 지점 단위 readiness-checks를 사용한다. [통합 이벤트 계약](Domain-Events)
 
 ## 객실 변경 승인
 
@@ -56,11 +72,10 @@ Content-Type: application/json
 
 ## 서비스 간 변경 요청
 
-지점 운영자는 제안 승인을 호출한다. 아래 경로는 서비스 계정이 각 행의 **수신 서비스**에 호출한다. 각 서비스의 기본 경로는 `/api/v1`이며 P는 같은 지점 경로를 뜻한다. 네 외부 서비스는 MVP에서 모의 API로 동작한다.
+아래 경로는 서비스 계정이 각 행의 **수신 서비스**에 호출한다. 각 서비스의 기본 경로는 `/api/v1`이며 P는 같은 지점 경로를 뜻한다. 네 외부 서비스는 MVP에서 모의 API로 동작한다.
 
 | 호출자 → 수신 서비스 | 메서드와 경로 | 요청과 효과 |
 |---|---|---|
-| 원본 연동 어댑터 → StayReady | PUT P/integration-events/{eventId} | 발행자, 이벤트 종류·버전, 발생 시각, 원본 참조와 본문을 전달한다. 영속 수신 후 처리한다. RoomConditionChanged는 해당 객실 예약을 재평가하고, ReservationCancelled는 예정 작업·재시도를 중단한다. |
 | 주기 검사기 → StayReady | PUT P/readiness-checks/{checkId} | localDate로 지점의 당일 검사를 예약한다. 예약별 다섯 조건을 원본과 재대조해 누락 이벤트와 정보 만료를 감지한다. 같은 주기 실행은 같은 checkId를 쓴다. |
 | 객실 변경 → 모의 PMS | PUT P/reservations/{reservationId}/assignment-changes/{operationKey} | expectedReservationVersion, proposalId, roomId, checkInDate, checkOutDate. 승인된 제안만 요청한다. PMS는 최신 예약과 전체 기간 가용성을 확인한 뒤 배정과 새 버전을 확정한다. 경합 시 409다. |
 | 객실 변경 → 모의 출입 관리 | PUT P/access-revocations/{operationKey} | reservationId, assignmentVersion, roomId, grantId. 안내된 객실 고장 시 이전 권한의 회수를 요청한다. 후보 승인 전에도 시작할 수 있다. |
