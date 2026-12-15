@@ -58,7 +58,9 @@ Content-Type: application/json
 
 서버는 승인 직전에 예약 버전과 후보의 등급·전 기간 가용성·고장·정비 상태를 확인한다. 같은 변경 건에서 동시에 실행할 승인은 하나만 수락한다. 저장 후 PMS가 선점으로 거절하면 기존 승인은 감사 기록으로 유지하고 제안을 superseded로 표시한다. 새 후보는 새 승인 URI를 사용한다. 승인 기록과 PMS 명령 예정 기록을 함께 저장하며, PMS는 실제 배정 시에도 버전과 가용성을 검사한다. 승인 응답은 운영자의 결정이 저장됐다는 뜻이다. 이후 진행 상황은 changeHref에서 조회한다.
 
-변경 단계(stage)는 후보 검토(review), 배정·회수 확인 대기(awaiting-confirmations), 새 권한 준비(preparing-access), 변경 안내(dispatching-notice), 재검증(rechecking), 처리 완료(completed), 보류(blocked), 취소(cancelled)로 표시한다. operations는 배정과 이전 권한 회수를 별개로 보여 준다. 배정 성공과 이전 권한 정리(대상 없음 확인 또는 전부 회수)가 확인돼야 새 권한을 준비한다. 최종 입실 가능 여부는 예약 상세의 최신 readiness에서 확인한다.
+변경 단계(stage)는 후보 검토(review), 배정·회수 확인 대기(awaiting-confirmations), 새 권한 준비(preparing-access), 변경 안내(dispatching-notice), 재검증(rechecking), 처리 완료(completed), 보류(blocked), 취소(cancelled)로 표시한다. operations는 배정과 이전 권한 회수를 별개로 보여 준다. 배정 성공과 이전 권한 정리(대상 없음 확인 또는 전부 회수)가 확인돼야 새 권한을 준비한다. 최종 검사 실행 실패 후 다음 검사를 기다리는 동안 stage는 rechecking이다. PMS의 최신 배정이 이미 다른 배정이면 이전 변경 건의 stage는 blocked, blockedReason은 assignment-superseded다. 최종 입실 가능 여부는 예약 상세의 최신 readiness에서 확인한다.
+
+승인 전 원본 조회 실패로 503을 반환한 경우 승인 기록과 PMS 명령은 모두 0건이다. 확인된 후보 부적격은 409로 처리한다. 조회 장애만으로 제안이 폐기되지는 않는다. 복구 후 같은 제안과 버전으로 다시 요청하면 최신 근거를 처음부터 확인한다. 이미 수락한 같은 승인의 재전송은 원본을 다시 조회하기 전에 기존 결과를 반환한다.
 
 ## 오류와 복구
 

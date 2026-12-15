@@ -53,6 +53,8 @@
 
 GuestNoticeDispatched에 연결된 준비 검사를 마치면 ReadinessCase는 판정이 이전과 같아도 검사 완료 사실을 기록한다. 입실 준비가 발행하는 통합 이벤트 ReadinessCheckCompleted의 본문은 checkId, 예약 참조, assignmentVersion, 발송 기록 ID, 판정(ready, not-ready, excluded), 사유, checkGeneration, checkedAt이다. 객실 변경은 자신이 기다리는 발송 기록과 배정 버전에 맞는 결과만 적용한다. ready는 completed, not-ready는 사유와 함께 blocked, 제외 사유가 취소이면 cancelled로 전이한다. TC-25처럼 근거가 복원되면 같은 배정·발송 기록에 연결된 최신 재검사로 completed가 될 수 있다. 예약별 검사 시작 전에 단조 증가하는 checkGeneration을 부여한다. 최신 세대만 준비 판정과 후속 명령을 커밋할 수 있다. 변경 건도 동일 배정·발송에 이미 적용한 세대 이하를 무시한다. checkedAt은 표시용이다. 원본 자체가 이미 적용한 버전보다 오래된 경우에는 새 검사에서도 그 근거를 채택하지 않고 재조회한다. 취소는 종결 상태다.
 
+최종 검사를 기다리는 변경 건은 예약 참조·배정 버전·발송 기록 ID를 보관한다. 그 검사가 수동·주기·웹훅 검사에 의해 대체되면 최신 실행이 같은 배정과 발송을 검증하는 한 대기 중인 연결 정보를 이어받아 ReadinessCheckCompleted를 발행한다. 대체된 실행에서는 완료 이벤트를 발행하지 않는다. 최신 검사의 실행 자체가 실패하면 준비 판정을 확정하지 않고 연결 정보를 유지해 다음 검사에서 재개한다. 다른 배정으로 바뀐 경우 과거 변경 건은 blocked(assignment-superseded)로 표시하고 과거 배정의 후속 명령을 중단한다.
+
 ## 웹훅 v1 JSON 필드
 
 봉투의 eventId, eventType, producer, propertyId, sourceId는 비어 있지 않은 문자열, schemaVersion은 정수 1, occurredAt은 오프셋 포함 RFC 3339 문자열, data는 객체다. sourceVersion은 비음수 정수 또는 null이다. null이면 data.observedAt(RFC 3339)이 필수다. 아래 ID·상태는 문자열, Version 필드는 비음수 정수, 날짜는 지점 현지 YYYY-MM-DD, 시각은 RFC 3339다. 각 행의 필드는 필수이며 예외는 표에 명시했다. propertyId는 봉투에서 상속한다. 본문 대상과 sourceId 불일치 또는 본문에 명시한 지점과 봉투 지점의 불일치는 400이다.
