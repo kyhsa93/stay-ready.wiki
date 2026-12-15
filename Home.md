@@ -74,3 +74,5 @@
 [도메인 모델과 일관성 경계](Domain-Model)
 
 [도메인 이벤트와 통합 이벤트](Domain-Events)
+
+[운영 화면과 객실 변경 REST API](REST-API)
