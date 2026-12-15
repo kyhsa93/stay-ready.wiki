@@ -72,3 +72,5 @@
 [요구사항별 테스트 시나리오](Test-Scenarios)
 
 [도메인 모델과 일관성 경계](Domain-Model)
+
+[도메인 이벤트와 통합 이벤트](Domain-Events)
