@@ -70,3 +70,5 @@
 [단계별 담당과 실행 방법](https://github.com/kyhsa93/stay-ready/blob/main/docs/workflow.md) · [진행 기록](https://github.com/kyhsa93/stay-ready/blob/main/docs/progress.md) · [에이전트 작업 규칙](https://github.com/kyhsa93/stay-ready/blob/main/AGENTS.md)
 
 [요구사항별 테스트 시나리오](Test-Scenarios)
+
+[도메인 모델과 일관성 경계](Domain-Model)
