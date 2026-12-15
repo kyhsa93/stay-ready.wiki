@@ -33,7 +33,9 @@ Content-Length: 0
 
 서버는 실행 기록을 저장하고 201과 Location을 반환한다. 예시 Location은 `/api/v1/properties/p-1/reservations/r-42/readiness-checks/ch-871`이다. 호출자는 같은 의도의 재전송에 같은 Idempotency-Key를 사용한다. 인증과 지점 접근 확인 후 당일 대상 검사보다 먼저 같은 지점·예약의 기존 요청 키를 찾는다. 수락 후 취소됐어도 같은 키면 기존 Location을 반환하고, 새 키로 취소 예약을 요청하면 404다. 같은 지점·예약에서 같은 키를 재사용하면 기존 실행을 200으로 반환하고, 새 검사를 시작하려면 새 키를 쓴다.
 
-Location에 GET하면 200과 id, status(pending, completed, failed), requestedAt을 반환한다. 완료 시 checkedAt과 해당 실행의 readiness·conditions를, 실행 자체가 실패하면 reasonCode를 제공한다. 원본의 일부를 확인할 수 있어도 나머지 근거가 만료됐다면 실행은 완료될 수 있으며 해당 조건은 unknown, 판정은 not-ready다. 검사 도중 취소가 확인되면 결과는 excluded이고 후속 작업은 중단한다. 예약 이력 경로에 실행 기록을 두므로 당일 목록에서 제외된 뒤에도 조회할 수 있다.
+동일 예약의 더 최신 검사 세대 때문에 이전 실행의 판정 커밋이 거부되면, 이전 실행 자체는 superseded로 종료하고 supersededByCheckId를 반환한다. 이전 실행의 readiness는 반환하지 않는다. 운영자는 새 실행의 결과를 조회할 수 있다. 취소 반영에 의해 종료된 진행 중 검사는 기존 규칙대로 completed와 excluded를 반환한다.
+
+Location에 GET하면 200과 id, status(pending, completed, failed, superseded), requestedAt을 반환한다. 완료 시 checkedAt과 해당 실행의 readiness·conditions를, 실행 자체가 실패하면 reasonCode를 제공한다. 원본의 일부를 확인할 수 있어도 나머지 근거가 만료됐다면 실행은 완료될 수 있으며 해당 조건은 unknown, 판정은 not-ready다. 검사 도중 취소가 확인되면 결과는 excluded이고 후속 작업은 중단한다. 예약 이력 경로에 실행 기록을 두므로 당일 목록에서 제외된 뒤에도 조회할 수 있다.
 
 정비 변경 등 원본 이벤트를 받은 핸들러도 영향받은 예약에 같은 재평가 로직을 호출한다. 취소 작업 중단과 권한 회수 확인 등 이벤트 고유의 처리는 해당 컨텍스트가 맡는다. 지점의 모든 당일 예약을 검사하는 주기 작업은 아래의 지점 단위 readiness-checks를 사용한다. [통합 이벤트 계약](Domain-Events)
 
