@@ -70,6 +70,39 @@ Content-Type: application/json
 
 오류 본문 예시는 `{"code":"proposal-unavailable","message":"1205호가 선점되었습니다.","changeId":"c-7"}`이다. 이미 승인된 작업에서 외부 응답이 유실되면 변경 건 조회는 200이고 해당 작업은 unknown이다. 서버가 동일 작업 키로 원본 결과를 조회하고 확인된 일시 실패만 재시도한다.
 
+## 외부 변경 통지 웹훅
+
+네 모의 서비스는 원본 변경을 커밋한 뒤 StayReady에 HTTPS POST로 이벤트를 전달한다. 아래 경로는 모두 **StayReady가 제공하는 수신 주소**다. 웹훅을 받은 핸들러는 관련 예약을 식별해 재평가하거나 대기 작업을 취소·진행한다. 현재 상태를 다시 읽을 때는 모의 서비스의 원본 조회 GET을 사용한다.
+
+| 발신 서비스 | StayReady 수신 경로 | 허용하는 eventType |
+|---|---|---|
+| PMS | POST /api/v1/webhooks/pms | ReservationChanged, ReservationCancelled, AssignmentChanged |
+| 객실 정비 | POST /api/v1/webhooks/housekeeping | RoomConditionChanged |
+| 출입 관리 | POST /api/v1/webhooks/access | AccessGrantPrepared, AccessGrantRevoked |
+| 고객 안내 발송 | POST /api/v1/webhooks/messaging | GuestNoticeDispatched |
+
+발신자는 서비스별 자격 증명을 Authorization: Bearer 헤더로 전달한다. 수신자는 해당 발신자에게 허용된 경로·지점·이벤트 종류를 검사한다. Content-Type은 application/json이다. 정비 서비스의 요청 본문 예시는 다음과 같다.
+
+```json
+{
+  "eventId": "evt-73",
+  "eventType": "RoomConditionChanged",
+  "schemaVersion": 1,
+  "producer": "housekeeping",
+  "propertyId": "p-1",
+  "sourceId": "room-1203",
+  "sourceVersion": 8,
+  "occurredAt": "2026-12-16T15:30:00+09:00",
+  "data": {"roomId":"room-1203","cleaned":true,"inspected":true,"outOfService":true}
+}
+```
+
+각 서비스의 producer는 경로 마지막 이름과 일치한다. 이벤트별 data는 [통합 이벤트 계약](Domain-Events)을 따른다. 원본 버전을 제공하지 않는 경우 sourceVersion은 null이며 data에 observedAt을 포함한다.
+
+- **202 Accepted**는 이벤트를 수신함에 영속 저장했다는 뜻이다. 응답 본문은 eventId를 반환한다. 후속 업무 처리는 비동기이며, 처리 중 장애가 나면 저장된 이벤트부터 재개한다.
+- 같은 (producer, eventId)와 내용의 재전송에는 같은 202를 반환한다. 같은 ID에 다른 내용은 409다. 자격 증명이 없거나 유효하지 않으면 401, 발신 권한 불일치는 403, 잘못된 형식·버전·이벤트 종류는 400이다. 거절된 요청은 업무 처리를 시작하지 않는다.
+- 수신함 저장 실패는 503이다. 시간 초과·연결 실패·429·5xx이면 발신자는 같은 ID와 본문으로 지연을 늘려 재전송한다. 429에 Retry-After가 있으면 따른다. 성공 응답 유실이나 동시 재전송에도 후속 작업은 한 번만 생성한다. 400·401·403·409는 원인을 해결한 후 다시 전달한다.
+
 ## 서비스 간 변경 요청
 
 아래 경로는 서비스 계정이 각 행의 **수신 서비스**에 호출한다. 각 서비스의 기본 경로는 `/api/v1`이며 P는 같은 지점 경로를 뜻한다. 네 외부 서비스는 MVP에서 모의 API로 동작한다.
