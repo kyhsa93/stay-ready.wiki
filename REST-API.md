@@ -118,7 +118,7 @@ Content-Type: application/json
 | 객실 변경 → 모의 출입 관리 | PUT P/access-revocations/{operationKey} | reservationId, assignmentVersion, roomId, grantId. 안내된 객실 고장 시 이전 권한의 회수를 요청한다. 후보 승인 전에도 시작할 수 있다. |
 | 객실 변경 → 모의 출입 관리 | PUT P/access-grants/{operationKey} | reservationId, assignmentVersion, roomId, checkInDate, checkOutDate. 새 배정과 이전 권한 정리가 확인된 뒤 새 객실 권한을 준비한다. |
 | 객실 변경 또는 입실 준비 → 모의 안내 발송 | PUT P/guest-notices/{operationKey} | reservationId, assignmentVersion, roomId, noticeKind. 새 권한 준비 이후 변경 안내를 발송한다. 안내 누락 복구에서도 같은 배정의 같은 안내에는 동일 키를 쓴다. |
-| 입실 준비 → 모의 정비 | PUT P/housekeeping-alerts/{operationKey} | reservationId, roomId, priority, checkInAt. 정비 미완료 예약이 주의·긴급 단계에 진입하면 해당 객실 담당자에게 단계별 한 번 알린다. |
+| 입실 준비 → 모의 정비 | PUT P/housekeeping-alerts/{operationKey} | problemId, reservationId, roomId, priority, checkInAt. problemId는 필수이며 원본 알림 기록에 저장한다. 같은 문제·단계는 같은 작업 키를 사용하고 해결 뒤 재발은 새 문제 ID와 키로 전달한다. 정비 미완료 예약이 주의·긴급 단계에 진입하면 해당 객실 담당자에게 단계별 한 번 알린다. |
 
 **요청 수락과 처리 결과.** 위 PUT은 최초 리소스 저장 시 201과 Location, 같은 ID·같은 내용의 재전송에는 200과 기존 기록을 반환한다. 같은 ID로 다른 내용을 보내면 409를 반환한다. 수락된 리소스는 동일 URI의 GET으로 조회하며, 본문은 id, status, updatedAt을 포함한다. status는 pending, succeeded, failed 중 하나다. 실패 결과에는 reasonCode와 retryable을 포함한다. 배정 성공은 해당 작업이 확정한 reservationVersion, assignmentVersion과 roomId, 권한 작업 성공은 권한 ID, 발송 성공은 발송 기록 ID를 함께 반환한다.
 
