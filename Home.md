@@ -67,7 +67,7 @@
 
 ## 개발 워크플로
 
-[단계별 담당과 실행 방법](https://github.com/kyhsa93/stay-ready/blob/main/docs/workflow.md) · [진행 기록](https://github.com/kyhsa93/stay-ready/blob/main/docs/progress.md) · [에이전트 작업 규칙](https://github.com/kyhsa93/stay-ready/blob/main/AGENTS.md)
+[단계별 담당과 실행 방법](https://github.com/kyhsa93/stay-ready/blob/main/docs/workflow.md) · [작업 현황](https://github.com/kyhsa93/stay-ready/issues) · [에이전트 작업 규칙](https://github.com/kyhsa93/stay-ready/blob/main/AGENTS.md)
 
 [요구사항별 테스트 시나리오](Test-Scenarios)
 
