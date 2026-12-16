@@ -78,3 +78,5 @@
 [운영 화면과 객실 변경 REST API](REST-API)
 
 [MVP 데이터베이스 DDL과 실행 방법](Database-DDL)
+
+[REST API E2E 요청·응답·DB 검증 케이스](E2E-REST) · [서비스 간 E2E 케이스](E2E-Service-API)
