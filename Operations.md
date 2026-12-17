@@ -10,7 +10,7 @@ docker compose -p "$project" logs --tail 50 frontend backend
 
 | 증상 | 확인 순서 |
 |---|---|
-| 화면에 접속할 수 없음 | ps에서 공개 포트를 확인한다. 기본 화면은 3000, 가이드 데모는 13001이다. DB와 LocalStack 상태, secret-init의 종료 코드 0, simulator와 backend, frontend 상태를 차례로 확인한다. |
+| 화면에 접속할 수 없음 | ps에서 공개 포트를 확인한다. 기본 화면은 3000, 가이드 데모는 13001이다. DB와 LocalStack의 정상 상태, simulator와 backend, frontend 상태를 차례로 확인한다. |
 | 당일 예약이 없음 | 기본 예제의 최초 기동일과 기존 볼륨 여부를 확인한다. 새 프로젝트에서 다시 실행하면 기존 데이터를 보존할 수 있다. |
 | 기본 예제에서 재검사 중이 계속 표시됨 | `simulator`와 `backend`의 상태를 확인한다. 예제 원본이 없는 구버전 볼륨은 그대로 두고 [새 프로젝트](User-Guide)로 재현한다. |
 | 준비 상태에 확인 정보 만료가 표시됨 | 마지막 검사 시각과 모의 서비스 상태를 확인한다. 매분 갱신되며 원본 관측이 120초 이상 지나면 준비 완료가 해제된다. |
@@ -30,9 +30,11 @@ docker compose -p "$project" up --build --wait
 
 같은 프로젝트에서 구성에 없는 컨테이너도 제거된다. 볼륨은 유지한다. 이후 일반 실행에는 `up`과 `down`만 사용한다. 격리 테스트에서는 [테스트 구성](Compose-Simulation) 파일 두 개를 모든 명령에 지정한다.
 
-## LocalStack 재시작 후 서버가 종료될 때
+## LocalStack 초기화와 재시작
 
-서버는 기동할 때 시크릿을 한 번 읽는다. LocalStack만 재시작하면 메모리에 있던 가상 시크릿이 사라져도 실행 중인 서버는 기존 설정으로 동작한다. 이때 서버만 재시작하면 시크릿을 읽지 못해 종료될 수 있다.
+LocalStack 한 개에서 `ready.d/local_secret.py`가 기동할 때마다 가상 시크릿을 등록한다. 내부 상태 검사에서 Secrets Manager 준비와 훅 성공을 확인하면 서버와 모의 서비스가 시작된다. 서버는 프로세스당 한 번만 시크릿을 읽는다. 상태 검사에서는 Secrets Manager API를 호출하지 않는다.
+
+LocalStack만 재시작해도 Compose 설정이 자동으로 복원된다. 이미 실행 중인 서버는 기존 값을 계속 사용한다. 서버도 재시작하려면 먼저 LocalStack의 정상 상태를 확인한다. 이전 버전의 `secret-init`이 남아 있다면 같은 프로젝트의 컨테이너 목록을 확인하고 위의 `down --remove-orphans` 절차를 한 번 실행한다.
 
 [사용법](User-Guide)에서 사용한 터미널에서 기존 프로젝트 이름과 DB 비밀번호를 유지한 채 실행한다. 프로젝트 이름을 직접 지정하지 않았다면 각 명령에서 `-p "$project"`를 생략한다.
 
@@ -42,7 +44,7 @@ docker compose -p "$project" ps -a
 curl -fsS "http://127.0.0.1:${FRONTEND_PORT:-3000}/api/v1/properties"
 ```
 
-`secret-init`이 Compose 설정으로 가상 시크릿을 다시 등록한다. 종료 코드 0과 서버·화면의 정상 상태, 지점 목록 응답을 확인한다. DB 볼륨은 삭제하지 않는다. LocalStack에서만 바꾼 값은 복원되지 않는다. 로그를 공유할 때는 시크릿 원문과 비밀번호를 제거한다.
+훅이 실패하면 LocalStack은 `unhealthy`가 되고 새 서버와 모의 서비스의 기동이 차단된다. `docker compose -p "$project" logs localstack`에서 초기화 오류를 확인한다. 설정을 수정하고 같은 프로젝트에서 다시 기동한다. DB 볼륨은 유지한다. LocalStack에서만 변경한 값은 재시작 시 유지되지 않는다. 로그를 공유할 때는 시크릿 원문과 비밀번호를 제거한다.
 
 ## 사건 전달 확인
 

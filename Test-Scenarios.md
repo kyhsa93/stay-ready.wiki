@@ -9,7 +9,7 @@
 | [SC-01·11 관측 갱신](https://github.com/kyhsa93/stay-ready/blob/main/tests/example_freshness.py) | 서울·부산의 기존 4건을 125초 뒤 다시 조회해 검사 시각 갱신과 준비 완료·청소 미완료 상태를 확인한다. 당일 재기동 후에도 유지된다. |
 | [SC-30 수동 재검사](https://github.com/kyhsa93/stay-ready/blob/main/tests/example_recheck.py) | 최초 접수 201, 동일 키 재요청 200, 동일 Location과 완료 결과를 재기동 전후로 대조한다. |
 | [SC-02·11·30 승인 흐름](https://github.com/kyhsa93/stay-ready/blob/main/tests/example_approval.py) | SAMPLE-1207을 1209호로 변경한다. 취소 시 신규 배정·안내 0건, 승인 시 이전 권한 회수와 새 권한 발급, 안내 1건, 처리 이력 및 재검사 완료를 확인한다. 재기동 후 중복 처리가 없어야 한다. |
-| [시크릿과 복구](https://github.com/kyhsa93/stay-ready/blob/main/tests/secret_startup.py) | 서버 프로세스당 최초 조회 1회, 시크릿 누락 시 기동 중단, 재초기화 후 지점 조회와 DB 보존을 확인한다. |
+| [시크릿과 복구](https://github.com/kyhsa93/stay-ready/blob/main/tests/secret_startup.py) | 서버 프로세스당 최초 조회 1회, 단일 LocalStack의 훅 실패 시 기동 차단, 단독 재시작 후 자동 복원과 지점 조회와 DB 보존을 확인한다. |
 
 [Compose integration](https://github.com/kyhsa93/stay-ready/blob/main/.github/workflows/compose-live.yml)은 관련 경로가 바뀐 PR과 main 푸시에서 시크릿 검사와 실행 검사를 병렬로 실행한다. 실행 검사에는 기본 예제 3회 기동과 네트워크 교체, 예약 보존, 격리 테스트용 demo·random·chaos가 포함된다. JUnit 결과에 검사 항목이 없거나 건너뛴 항목이 있으면 실패한다.
 
