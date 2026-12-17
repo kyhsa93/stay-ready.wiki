@@ -1,6 +1,6 @@
 # StayReady 사용법
 
-**기본 실습**에서는 이미 고장이 접수된 서울 1207호를 1209호로 변경한다. **고정 데모**에서는 사건 생성기가 1203호 고장을 일으키는 과정부터 확인한다. 두 실습 모두 가상 데이터만 사용하며 실제 고객에게 메시지를 보내지 않는다.
+**기본 실습**에서는 이미 고장이 접수된 서울 1207호를 1209호로 변경한다. **격리 테스트용 고정 데모**에서는 사건 생성기가 1203호 고장을 일으키는 과정부터 확인한다. 두 실습 모두 가상 데이터만 사용하며 실제 고객에게 메시지를 보내지 않는다.
 
 ## 실행 준비
 
@@ -18,7 +18,6 @@ cd stay-ready
 저장소 루트에서 새 프로젝트를 시작한다. 기존 볼륨과 분리되므로 이전 실습 데이터가 유지된다. 종료할 때까지 같은 터미널을 사용한다.
 
 ```sh
-unset COMPOSE_PROFILES
 export FRONTEND_PORT=3000 BACKEND_PORT=8080
 project=sr-example-$(date +%s)
 docker compose -p "$project" up --build --wait
@@ -50,11 +49,11 @@ docker compose -p "$project" down
 아래 명령은 지점 1곳, 객실 3개, 예약 2건을 만들고 1203호 고장을 한 번 발생시킨다. 종료할 때까지 **같은 터미널**을 사용한다.
 
 ```sh
-export COMPOSE_PROFILES=demo SIM_PROPERTY_COUNT=1 SIM_ROOM_COUNT=3 SIM_RESERVATION_COUNT=2
+export SIM_MODE=demo SIM_PROPERTY_COUNT=1 SIM_ROOM_COUNT=3 SIM_RESERVATION_COUNT=2
 export FRONTEND_PORT=13001 BACKEND_PORT=18001
 project=sr-demo-$(date +%s)
-docker compose -p "$project" up --build --wait
-docker compose -p "$project" logs event-generator
+docker compose -f compose.yaml -f tests/compose.simulation.yaml -p "$project" up --build --wait
+docker compose -f compose.yaml -f tests/compose.simulation.yaml -p "$project" logs event-generator
 ```
 
 로그에 `eventId`가 나타나면 [운영 화면](http://127.0.0.1:13001/)을 연다. 이 예시의 13001 포트는 데모 전용이다.
@@ -86,7 +85,7 @@ docker compose -p "$project" logs event-generator
 ### 4. 종료하거나 처음부터 다시 해 보기
 
 ```sh
-docker compose -p "$project" down
+docker compose -f compose.yaml -f tests/compose.simulation.yaml -p "$project" down
 ```
 
 일반 종료 후에도 데이터 볼륨은 남는다. 처음부터 다시 실습하려면 1단계의 `export`부터 실행해 새 프로젝트 이름을 만든다. 다른 모드를 실행할 때는 새 터미널을 연다.

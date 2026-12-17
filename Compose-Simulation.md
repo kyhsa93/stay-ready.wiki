@@ -1,32 +1,31 @@
 # Docker Compose 외부 시스템 시뮬레이션 설계
 
-**모드를 바꿀 때** 기존 모드와 프로젝트명으로 먼저 종료하고 새 터미널에서 시작한다. 같은 프로젝트를 재사용하면 기존 컨테이너가 남아 있을 수 있다. 동시에 실행하려면 프로젝트명과 공개 포트 두 개를 모두 구분한다. [기본 실습과 고정 데모](User-Guide) · [로그와 복구](Operations)
+일반 실행은 예제 구성 하나를 사용한다. 저장소 루트에서 `docker compose up --build --wait`으로 기동하고 `docker compose down`으로 종료한다. 이전 컨테이너가 남아 있으면 [복구 절차](Operations)를 따른다. [기본 실습과 고정 데모](User-Guide) · [로그와 복구](Operations)
 
-기본 모드는 빈 볼륨에 서울 3건과 부산 2건을 등록한다. 두 지점의 모의 원본을 현재 시각으로 조회하며 서버가 매분 당일 예약을 다시 검사한다. 서울 1207호의 고장은 이미 접수돼 있다. 별도 프로필은 기본 예제와 분리된 데이터와 가상 시계를 사용한다. demo는 고정 고장 한 건, random은 설정한 범위의 사건, chaos는 여기에 전달 지연·중복 등 장애를 더한다. 같은 demo 데이터를 다시 시작해도 고장이 반복되지 않는다.
+기본 모드는 빈 볼륨에 서울 3건과 부산 2건을 등록한다. 두 지점의 모의 원본을 현재 시각으로 조회하며 서버가 매분 당일 예약을 다시 검사한다. 서울 1207호의 고장은 이미 접수돼 있다. 격리 테스트는 기본 예제와 분리된 데이터와 가상 시계를 사용한다. demo는 고정 고장 한 건, random은 설정한 범위의 사건, chaos는 여기에 전달 지연·중복 등 장애를 더한다. 같은 demo 데이터를 다시 시작해도 고장이 반복되지 않는다.
 
 가상 숙박 시설에서 예약 변경이나 객실 고장이 발생하면 모의 서비스가 웹훅을 보낸다. 운영자는 화면에서 긴급 예약을 찾아 객실 변경을 승인하고, 서버가 권한과 안내를 처리하는 과정을 확인한다.
 
-> [실행 가이드](https://github.com/kyhsa93/stay-ready/blob/main/README.md)와 [프로필별 원장·화면 대조 결과](https://github.com/kyhsa93/stay-ready/blob/main/tests/README.md#모드별-모의-원본과-화면-대조-339)를 함께 본다. 모든 입력은 가상 데이터다.
+> [실행 가이드](https://github.com/kyhsa93/stay-ready/blob/main/README.md)와 [테스트별 원장·화면 대조 결과](https://github.com/kyhsa93/stay-ready/blob/main/tests/README.md#모드별-모의-원본과-화면-대조-339)를 함께 본다. 모든 입력은 가상 데이터다.
 
-## 실행 모드 선택
+## 격리 테스트
 
-저장소 루트에서 한 번에 한 모드만 실행한다. 기본 실행에서는 자동 사건을 만들지 않는다.
+자동 사건이 필요한 검사만 별도 프로젝트에서 [테스트 전용 구성](https://github.com/kyhsa93/stay-ready/blob/main/tests/compose.simulation.yaml)을 추가한다. 고정 데모는 [사용법](User-Guide)을 따른다. 무작위 검사는 아래와 같이 실행한다. 장애 주입 검사는 새 프로젝트에 SIM_MODE=chaos와 해당 장애 설정을 사용한다.
 
-| 목적 | 실행 명령 | 기대 동작 |
-|---|---|---|
-| 기본 실습 | `docker compose up --build --wait` | 사건 생성기 없이 1207호 → 1209호 승인·이력·재검사 |
-| 데모 | `docker compose --profile demo up --build` | 1203호 고장을 재현하고 운영자 승인을 기다림 |
-| 무작위 운영 | `docker compose --profile random up --build` | 유효한 가상 예약과 객실에서 사건을 반복 생성 |
-| 장애 복구 | `docker compose --profile chaos up --build` | 지정한 장애를 주입하고 처리 결과를 기록 |
-
-예를 들어 random 모드에서는 `docker compose --profile random logs -f event-generator simulator backend`로 흐름을 확인하고 `docker compose --profile random down`으로 종료한다. 재현용 데이터 초기화는 일반 종료와 분리한다.
+```sh
+export SIM_MODE=random FRONTEND_PORT=0 BACKEND_PORT=0
+project=sr-test-$(date +%s)
+docker compose -f compose.yaml -f tests/compose.simulation.yaml -p "$project" up --build --wait
+docker compose -f compose.yaml -f tests/compose.simulation.yaml -p "$project" logs event-generator
+docker compose -f compose.yaml -f tests/compose.simulation.yaml -p "$project" down
+```
 
 ## 실행 구조
 
 ```mermaid
 flowchart LR
     UI[Next.js] -->|운영 API| B[Spring Boot]
-    G[event-generator · 프로필 전용] -->|사건 요청| S[simulator]
+    G[event-generator · 격리 테스트 전용] -->|사건 요청| S[simulator]
     S -->|발신자별 웹훅| B
     B -->|원본 조회와 작업 요청| S
     S -->|모의 원본과 Outbox| D[(MySQL)]
@@ -35,7 +34,7 @@ flowchart LR
 
 - **simulator**는 기존 Python 프로세스에서 PMS·정비·출입·메시지 API를 각각 제공한다. 업무 데이터와 모의 원본은 소유 주체별로 구분한다.
 - **event-generator**는 demo·random·chaos에서만 실행하며 사건의 시점과 대상만 결정한다. 운영자 대신 승인하거나 백엔드 테이블을 직접 수정하지 않는다.
-- **프로필 기동 순서**는 MySQL 준비 → 스키마·가상 데이터 초기화 → 모의 API와 서버 준비 확인 → 생성기 시작이다. 실패한 초기화 위에서 사건을 생성하지 않는다.
+- **테스트 기동 순서**는 MySQL 준비 → 스키마·가상 데이터 초기화 → 모의 API와 서버 준비 확인 → 생성기 시작이다. 실패한 초기화 위에서 사건을 생성하지 않는다.
 - **통신 범위**는 로컬 모의 환경으로 제한한다. 기존 127.0.0.1 전용 E2E 경로를 유지하고 Compose에서는 지정한 내부 서비스명과 포트만 허용한다. DB와 제어 API는 호스트에 공개하지 않는다. 발신자별 모의 자격과 운영자 자격을 분리한다.
 
 ## 어떤 사건을 보낼 수 있나

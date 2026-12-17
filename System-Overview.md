@@ -10,7 +10,7 @@ flowchart LR
   F -->|운영 API| B[Spring Boot]
   B -->|기동 시 설정 조회| L[LocalStack Secrets Manager]
   B --> D[(MySQL)]
-  G[사건 생성기 · 프로필 전용] -.-> S[모의 서비스 4개 · 모든 모드]
+  G[사건 생성기 · 격리 테스트 전용] -.-> S[모의 서비스 4개 · 모든 모드]
   B -->|원본 조회와 명령| S
   S -->|웹훅| B
   S --> D
