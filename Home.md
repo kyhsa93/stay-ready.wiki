@@ -67,6 +67,10 @@
 
 [UI/UX 설계와 화면 흐름](UI-UX-Design) · [프론트엔드 아키텍처와 API 연동](Frontend-Architecture)
 
+## 로컬 시뮬레이션
+
+[Docker Compose 외부 시스템과 무작위 웹훅 설계](Compose-Simulation)
+
 ## 개발 워크플로
 
 [단계별 담당과 실행 방법](https://github.com/kyhsa93/stay-ready/blob/main/docs/workflow.md) · [작업 현황](https://github.com/kyhsa93/stay-ready/issues) · [에이전트 작업 규칙](https://github.com/kyhsa93/stay-ready/blob/main/AGENTS.md)

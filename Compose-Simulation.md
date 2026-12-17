@@ -1,0 +1,103 @@
+# Docker Compose 외부 시스템 시뮬레이션 설계
+
+가상 숙박 시설에서 예약 변경이나 객실 고장이 발생하면 모의 서비스가 웹훅을 보낸다. 운영자는 화면에서 긴급 예약을 찾아 객실 변경을 승인하고, 서버가 권한과 안내를 처리하는 과정을 확인한다.
+
+> **구현 예정** · [48042ee 기준 Compose](https://github.com/kyhsa93/stay-ready/blob/48042eed79c06c802b68020887f7645755eee886/compose.yaml)는 backend만 기동한다. [현재 시뮬레이터](https://github.com/kyhsa93/stay-ready/blob/48042eed79c06c802b68020887f7645755eee886/simulator/README.md)는 로컬 E2E 실행기에서 네 모의 API와 웹훅 전달을 지원한다. 아래 프로필과 설정은 구현 목표다. 현재 검증 절차는 [E2E 실행 안내](https://github.com/kyhsa93/stay-ready/blob/48042eed79c06c802b68020887f7645755eee886/tests/e2e/README.md)를 따른다.
+
+## 실행 모드 선택
+
+구현 후 저장소 루트에서 한 번에 한 모드만 실행한다. 기본 실행에서는 자동 사건을 만들지 않는다.
+
+| 목적 | 목표 명령 | 기대 동작 |
+|---|---|---|
+| 일반 개발 | `docker compose up --build` | 생성기 없이 기본 서비스 실행 |
+| 데모 | `docker compose --profile demo up --build` | 1203호 고장을 재현하고 운영자 승인을 기다림 |
+| 무작위 운영 | `docker compose --profile random up --build` | 유효한 가상 예약과 객실에서 사건을 반복 생성 |
+| 장애 복구 | `docker compose --profile chaos up --build` | 지정한 장애를 주입하고 처리 결과를 기록 |
+
+예를 들어 random 모드에서는 `docker compose --profile random logs -f event-generator simulator backend`로 흐름을 확인하고 `docker compose --profile random down`으로 종료한다. 재현용 데이터 초기화는 일반 종료와 분리한다.
+
+## 실행 구조
+
+```mermaid
+flowchart LR
+    UI[Next.js] -->|운영 API| B[Spring Boot]
+    G[event-generator] -->|사건 요청| S[simulator]
+    S -->|발신자별 웹훅| B
+    B -->|원본 조회와 작업 요청| S
+    S -->|모의 원본과 Outbox| D[(MySQL)]
+    B -->|수신 기록과 준비 상태| D
+```
+
+- **simulator**는 기존 Python 프로세스에서 PMS·정비·출입·메시지 API를 각각 제공한다. 업무 데이터와 모의 원본은 소유 주체별로 구분한다.
+- **event-generator**는 사건의 시점과 대상만 결정한다. 운영자 대신 승인하거나 백엔드 테이블을 직접 수정하지 않는다.
+- **기동 순서**는 MySQL 준비 → 스키마·가상 데이터 초기화 → 모의 API와 서버 준비 확인 → 생성기 시작이다. 실패한 초기화 위에서 사건을 생성하지 않는다.
+- **통신 범위**는 로컬 모의 환경으로 제한한다. 기존 127.0.0.1 전용 E2E 경로를 유지하고 Compose에서는 지정한 내부 서비스명과 포트만 허용한다. DB와 제어 API는 호스트에 공개하지 않는다. 발신자별 모의 자격과 운영자 자격을 분리한다.
+
+## 어떤 사건을 보낼 수 있나
+
+| 발신자 | 웹훅 경로 | 이벤트와 발생 조건 |
+|---|---|---|
+| PMS | `/api/v1/webhooks/pms` | 예약 수정·취소·배정 변경이 확정되면 `ReservationChanged`, `ReservationCancelled`, `AssignmentChanged` |
+| 정비 | `/api/v1/webhooks/housekeeping` | 청소·검수·사용 가능 상태가 바뀌면 `RoomConditionChanged` |
+| 출입 | `/api/v1/webhooks/access` | 모의 권한 발급·회수 결과에 따라 `AccessGrantPrepared`, `AccessGrantRevoked` |
+| 메시지 | `/api/v1/webhooks/messaging` | 해당 안내 작업의 모의 발송이 확인되면 `GuestNoticeDispatched` |
+
+**무작위로 선택하는 대상은 실제로 가능한 상태 변화다.** 예를 들어 이미 취소된 예약에 새 권한을 발급하거나 발송 요청이 없는 예약에 성공 이벤트를 만들지 않는다.
+
+### 1203호 고장 한 건을 추적하는 방법
+
+1. 가상 지점 p1에서 당일 16시 입실 예약 A가 1203호 안내를 받은 상태로 시작한다. 1205호는 숙박 기간 내내 사용 가능한 동일 등급의 후보로 준비한다.
+2. 생성기가 정비 서비스에 1203호의 `outOfService=true` 변경을 요청한다. 정비 서비스는 원본과 `event_outbox`를 한 트랜잭션에 저장한다. 롤백되면 웹훅도 없어야 한다.
+3. 커밋 후 정비 서비스가 웹훅을 보낸다. 서버는 발신자와 이벤트 ID로 수신을 식별하고 원본을 다시 읽는다. 재전송에는 같은 ID를 사용한다.
+4. 화면에서 긴급·미준비로 바뀐 A를 확인한다. 승인 전 PMS 배정 변경은 0건이어야 한다. 운영자가 1205호를 승인하면 서버가 변경을 요청한다.
+5. 배정 변경과 이전 권한 회수가 확인되면 새 권한을 준비하고 안내를 발송한다. 회수가 미확인이면 새 안내는 0건이다. 정상 완료 시 신규 안내 1건과 최종 준비 완료를 대조한다.
+
+## 무작위 실행과 재현
+
+아래 값은 설정 예시다. 변수와 허용 범위는 [#328](https://github.com/kyhsa93/stay-ready/issues/328)에서 확정한다.
+
+| 설정 | 예시 | 의미 |
+|---|---|---|
+| `SIM_SEED` | `stayready` | 사건 선택에 사용할 난수 시드 |
+| `SIM_PROPERTY_COUNT`, `SIM_ROOM_COUNT`, `SIM_RESERVATION_COUNT` | 3, 100, 80 | 가상 데이터 규모 |
+| `EVENT_INTERVAL_MIN_SECONDS`, `EVENT_INTERVAL_MAX_SECONDS` | 3, 15 | 사건 사이 대기 범위 |
+| `EVENT_MAX_COUNT` | 100 | 한 실행의 사건 생성 상한 |
+| `WEBHOOK_DUPLICATE_PROBABILITY`, `WEBHOOK_DELAY_PROBABILITY` | 0.05, 0.10 | chaos에서만 적용할 중복·지연 확률 |
+
+- 시작 전에 데이터 규모, 시간 간격, 확률 범위와 전송량 상한을 검증한다. 유효한 대상이 없으면 대기하고 전달 적체 시 생성을 늦춘다.
+- 생성기 시간만 흐르면 서버 검사나 발송 재시도가 멈출 수 있다. 모의 원본의 시각, 전달 타이머와 서버의 업무 시계를 같은 기준으로 진행한다.
+- 재현 시 초기 데이터 버전, 시드, 설정, 시작 시각과 운영자 입력을 함께 고정한다. 생성 계획의 순서를 먼저 비교하고 네트워크 도착 순서와 처리 결과는 별도로 기록한다.
+- 로그에서는 실행 ID → 사건 순번 → 발신자·이벤트 ID → 원본 버전 → 수신·처리 결과를 추적한다. 생성 건수, HTTP 시도 횟수, 실제 안내 발송 건수를 분리한다. 인증값과 요청 원문은 기록하지 않는다.
+
+## 장애 검증 기준
+
+| 주입 상황 | 확인할 결과 |
+|---|---|
+| 동일 웹훅 중복 전달 | 전달 시도가 늘어도 같은 작업의 실제 효과는 한 번이다. |
+| 지연·역순 도착 | 취소나 최신 배정이 과거 이벤트로 되돌아가지 않는다. |
+| 안내 성공 직후 응답 유실 | 서버가 작업 결과와 발송 이력을 대조하고 중복 발송하지 않는다. |
+| 승인 직전 후보 선점 | 기존 후보 승인을 막고 최신 후보를 다시 제시한다. |
+| 일시·영구 실패 | 일시 실패만 정책 범위에서 재시도하고 영구 실패는 사유를 남긴다. |
+
+## 작업 순서와 범위
+
+[Next.js 실행 #325](https://github.com/kyhsa93/stay-ready/issues/325), [화면 동기화 #296](https://github.com/kyhsa93/stay-ready/issues/296), [전체 통합 #299](https://github.com/kyhsa93/stay-ready/issues/299), [브라우저 E2E #300](https://github.com/kyhsa93/stay-ready/issues/300)과 연계한다. 아래 선행 열은 시뮬레이션 이슈 간 의존 관계다.
+
+| 이슈 | 우선순위 | 작업 | 선행 |
+|---|---|---|---|
+| [#328](https://github.com/kyhsa93/stay-ready/issues/328) | P0 | 시뮬레이션 모드와 사건 생성·재현 계약 정의 | 없음 |
+| [#329](https://github.com/kyhsa93/stay-ready/issues/329) | P0 | Compose 시뮬레이션 구현 전 인수 테스트 구축 | #328 |
+| [#330](https://github.com/kyhsa93/stay-ready/issues/330) | P0 | 모의 서비스 4종 컨테이너화와 내부 통신 경계 구현 | #329 |
+| [#331](https://github.com/kyhsa93/stay-ready/issues/331) | P0 | MySQL 초기화와 가상 숙박 데이터 시드 구성 | #329 |
+| [#332](https://github.com/kyhsa93/stay-ready/issues/332) | P0 | Compose 프로필과 서버·모의 서비스 기동 및 시계 동기화 | #330, #331 |
+| [#333](https://github.com/kyhsa93/stay-ready/issues/333) | P0 | 모의 원본 변경과 웹훅 발행의 일관성 보장 | #330, #331 |
+| [#334](https://github.com/kyhsa93/stay-ready/issues/334) | P0 | 시드 기반 무작위 사건 생성기와 전송량 제한 구현 | #332, #333 |
+| [#335](https://github.com/kyhsa93/stay-ready/issues/335) | P0 | 외부 사건 발생 시 운영 화면 자동 갱신 | #329 |
+| [#336](https://github.com/kyhsa93/stay-ready/issues/336) | P1 | 1203호 고장부터 1205호 안내까지 고정 데모 제공 | #332, #333 |
+| [#337](https://github.com/kyhsa93/stay-ready/issues/337) | P1 | 웹훅 중복·지연·역순과 응답 유실 장애 주입 | #334 |
+| [#338](https://github.com/kyhsa93/stay-ready/issues/338) | P1 | 시뮬레이션 사건 추적과 실행 요약 제공 | #334 |
+| [#339](https://github.com/kyhsa93/stay-ready/issues/339) | P1 | 무작위 시뮬레이션 통합 검증과 실행 가이드 작성 | #334, #335, #336, #337, #338 |
+| [#340](https://github.com/kyhsa93/stay-ready/issues/340) | P2 | 시뮬레이션 일시정지·재개·격리 초기화 도구 제공 | #334 |
+
+관련 문서 · [운영 화면](UI-UX-Design) · [FE 아키텍처](Frontend-Architecture) · [서버 아키텍처](Server-Architecture) · [이벤트 계약](Domain-Events) · [서비스 간 E2E](E2E-Service-API)
