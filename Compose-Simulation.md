@@ -2,13 +2,13 @@
 
 가상 숙박 시설에서 예약 변경이나 객실 고장이 발생하면 모의 서비스가 웹훅을 보낸다. 운영자는 화면에서 긴급 예약을 찾아 객실 변경을 승인하고, 서버가 권한과 안내를 처리하는 과정을 확인한다.
 
-> **구현 예정** · [48042ee 기준 Compose](https://github.com/kyhsa93/stay-ready/blob/48042eed79c06c802b68020887f7645755eee886/compose.yaml)는 backend만 기동한다. [현재 시뮬레이터](https://github.com/kyhsa93/stay-ready/blob/48042eed79c06c802b68020887f7645755eee886/simulator/README.md)는 로컬 E2E 실행기에서 네 모의 API와 웹훅 전달을 지원한다. 아래 프로필과 설정은 구현 목표다. 현재 검증 절차는 [E2E 실행 안내](https://github.com/kyhsa93/stay-ready/blob/48042eed79c06c802b68020887f7645755eee886/tests/e2e/README.md)를 따른다.
+> [실행 가이드](https://github.com/kyhsa93/stay-ready/blob/main/README.md)와 [프로필별 원장·화면 대조 결과](https://github.com/kyhsa93/stay-ready/blob/main/tests/README.md#모드별-모의-원본과-화면-대조-339)를 함께 본다. 모든 입력은 가상 데이터다.
 
 ## 실행 모드 선택
 
-구현 후 저장소 루트에서 한 번에 한 모드만 실행한다. 기본 실행에서는 자동 사건을 만들지 않는다.
+저장소 루트에서 한 번에 한 모드만 실행한다. 기본 실행에서는 자동 사건을 만들지 않는다.
 
-| 목적 | 목표 명령 | 기대 동작 |
+| 목적 | 실행 명령 | 기대 동작 |
 |---|---|---|
 | 일반 개발 | `docker compose up --build` | 생성기 없이 기본 서비스 실행 |
 | 데모 | `docker compose --profile demo up --build` | 1203호 고장을 재현하고 운영자 승인을 기다림 |
@@ -55,7 +55,7 @@ flowchart LR
 
 ## 무작위 실행과 재현
 
-아래 값은 설정 예시다. 변수와 허용 범위는 [#328](https://github.com/kyhsa93/stay-ready/issues/328)에서 확정한다.
+[설정 한도](https://github.com/kyhsa93/stay-ready/blob/main/docs/design.md#설정과-상한)와 [장애 및 초기화 안내](https://github.com/kyhsa93/stay-ready/blob/main/simulator/compose.md)를 확인한다.
 
 | 설정 | 예시 | 의미 |
 |---|---|---|
