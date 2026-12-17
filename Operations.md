@@ -10,11 +10,27 @@ docker compose -p "$project" logs --tail 50 frontend backend
 
 | 증상 | 확인 순서 |
 |---|---|
-| 화면에 접속할 수 없음 | ps에서 공개 포트를 확인한다. 기본 화면은 3000, 가이드 데모는 13001이다. DB와 LocalStack 상태, secret-init의 종료 코드 0, backend와 frontend 상태를 차례로 확인한다. |
+| 화면에 접속할 수 없음 | ps에서 공개 포트를 확인한다. 기본 화면은 3000, 가이드 데모는 13001이다. DB와 LocalStack 상태, secret-init의 종료 코드 0, simulator와 backend, frontend 상태를 차례로 확인한다. |
 | 당일 예약이 없음 | 기본 예제의 최초 기동일과 기존 볼륨 여부를 확인한다. 새 프로젝트에서 다시 실행하면 기존 데이터를 보존할 수 있다. |
+| 기본 예제에서 재검사 중이 계속 표시됨 | `simulator`와 `backend`의 상태를 확인한다. 예제 원본이 없는 구버전 볼륨은 그대로 두고 [새 프로젝트](User-Guide)로 재현한다. |
+| 준비 상태에 확인 정보 만료가 표시됨 | 마지막 검사 시각과 모의 서비스 상태를 확인한다. 매분 갱신되며 원본 관측이 120초 이상 지나면 준비 완료가 해제된다. |
 | 고장 반영이 늦음 | demo에서 아래 로그의 eventId를 찾고 예약 A를 새로 고친다. 동일 데이터 재기동은 추가 고장을 만들지 않는다. |
 | 승인 응답을 받지 못함 | 상세에서 승인 기록과 진행 상태를 조회한다. 결과 확인 전 새 승인을 보내지 않는다. 제안 무효가 확인되면 최신 후보를 다시 연다. |
 | 새 안내가 보류됨 | PMS 배정, 기존 권한 회수, 새 권한 발급 순서로 미확인 항목을 찾는다. 발송 결과가 불분명하면 이력부터 확인한다. |
+
+## LocalStack 재시작 후 서버가 종료될 때
+
+서버는 기동할 때 시크릿을 한 번 읽는다. LocalStack만 재시작하면 메모리에 있던 가상 시크릿이 사라져도 실행 중인 서버는 기존 설정으로 동작한다. 이때 서버만 재시작하면 시크릿을 읽지 못해 종료될 수 있다.
+
+[사용법](User-Guide)에서 사용한 터미널에서 기존 프로젝트 이름, 프로필, DB 비밀번호를 유지한 채 실행한다. 프로젝트 이름을 직접 지정하지 않았다면 각 명령에서 `-p "$project"`를 생략한다.
+
+```sh
+docker compose -p "$project" up --wait
+docker compose -p "$project" ps -a
+curl -fsS "http://127.0.0.1:${FRONTEND_PORT:-3000}/api/v1/properties"
+```
+
+`secret-init`이 Compose 설정으로 가상 시크릿을 다시 등록한다. 종료 코드 0과 서버·화면의 정상 상태, 지점 목록 응답을 확인한다. DB 볼륨은 삭제하지 않는다. LocalStack에서만 바꾼 값은 복원되지 않는다. 로그를 공유할 때는 시크릿 원문과 비밀번호를 제거한다.
 
 ## 사건 전달 확인
 
@@ -33,7 +49,7 @@ docker compose -p "$project" logs --no-log-prefix --no-color event-generator |
 
 ## 격리와 복구
 
-아래 조회는 격리된 내부 발신 이벤트와 구독자 실패를 구분한다. 외부 웹훅 전송 이력은 [사건 추적](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/simulator/trace.md)에서 별도로 확인한다.
+아래 조회는 격리된 내부 발신 이벤트와 구독자 실패를 구분한다. 외부 웹훅 전송 이력은 [사건 추적](https://github.com/kyhsa93/stay-ready/blob/fbe8ca0ce8f82c6dafa191e92eb2cf52b1184ea9/simulator/trace.md)에서 별도로 확인한다.
 
 ```sh
 docker compose -p "$project" exec -T database sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u stayready stayready' <<'SQL'
@@ -44,4 +60,4 @@ SQL
 
 동일 ID의 내용 충돌은 원본을 보존하고 발신 기록을 대조한다. 일시적 실패는 의존 서비스 복구 후 예약된 재시도와 성공 이력을 확인한다. 격리된 행을 직접 삭제하거나 상태를 덮어쓰지 않는다. [재처리 검사](Domain-Events)로 충돌 거부와 복구 동작을 재현할 수 있다.
 
-일반 종료는 `docker compose -p "$project" down`이다. 초기 상태가 필요하면 새 프로젝트를 사용한다. 기존 데이터를 지워야 하는 경우에만 [모드별 초기화 범위와 사전 조건](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/simulator/compose.md)을 확인한다.
+일반 종료는 `docker compose -p "$project" down`이다. 초기 상태가 필요하면 새 프로젝트를 사용한다. 기존 데이터를 지워야 하는 경우에만 [모드별 초기화 범위와 사전 조건](https://github.com/kyhsa93/stay-ready/blob/fbe8ca0ce8f82c6dafa191e92eb2cf52b1184ea9/simulator/compose.md)을 확인한다.

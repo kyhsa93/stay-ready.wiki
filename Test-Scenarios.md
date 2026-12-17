@@ -1,17 +1,39 @@
 # MVP 테스트 시나리오
 
+## 기본 Compose 회귀 검사
+
+[기본 실습](User-Guide)의 SAMPLE 예약과 아래 고정 데모의 예약 A는 별도 데이터다. 다음 검사는 격리된 프로젝트에서 실행한다.
+
+| 검증 대상 | 확인할 결과 |
+|---|---|
+| [SC-01·11 관측 갱신](https://github.com/kyhsa93/stay-ready/blob/main/tests/example_freshness.py) | 서울·부산의 기존 4건을 125초 뒤 다시 조회해 검사 시각 갱신과 준비 완료·청소 미완료 상태를 확인한다. 당일 재기동 후에도 유지된다. |
+| [SC-30 수동 재검사](https://github.com/kyhsa93/stay-ready/blob/main/tests/example_recheck.py) | 최초 접수 201, 동일 키 재요청 200, 동일 Location과 완료 결과를 재기동 전후로 대조한다. |
+| [SC-02·11·30 승인 흐름](https://github.com/kyhsa93/stay-ready/blob/main/tests/example_approval.py) | SAMPLE-1207을 1209호로 변경한다. 취소 시 신규 배정·안내 0건, 승인 시 이전 권한 회수와 새 권한 발급, 안내 1건, 처리 이력 및 재검사 완료를 확인한다. 재기동 후 중복 처리가 없어야 한다. |
+| [시크릿과 복구](https://github.com/kyhsa93/stay-ready/blob/main/tests/secret_startup.py) | 서버 프로세스당 최초 조회 1회, 시크릿 누락 시 기동 중단, 재초기화 후 지점 조회와 DB 보존을 확인한다. |
+
+[Compose integration](https://github.com/kyhsa93/stay-ready/blob/main/.github/workflows/compose-live.yml)은 관련 경로가 바뀐 PR과 main 푸시에서 시크릿 검사와 프로필 검사를 병렬로 실행한다. 프로필 검사에는 기본 예제와 demo·random·chaos가 포함된다. JUnit 결과에 검사 항목이 없거나 건너뛴 항목이 있으면 실패한다.
+
+Docker Compose v2와 Python 3.12 가상 환경을 준비한 뒤 저장소 루트에서 실행한다.
+
+```sh
+python -m pip install -r tests/e2e/requirements.txt -r tests/operator_ui/requirements.txt
+python -m playwright install chromium
+RUN_LOCAL_SECRETS=1 python -B -m pytest -q tests/secret_startup.py
+RUN_DEFAULT_SEED=1 RUN_PROFILE_CHECK=1 python -B -m pytest -q tests/profile_check.py tests/example_*.py
+```
+
 ## 대표 시나리오 실행 경로
 
 | 시나리오 | 자동화 검사 |
 |---|---|
-| SC-01 정상 예약 | [U04 상세 판정](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/tests/e2e/test_operator.py) |
-| SC-02·03 정상 승인과 후보 선점 | [브라우저 검사](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/tests/compose_browser.py) · [실행 방법](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/docs/operator-demo.md) |
-| SC-04 기존 권한 회수 확인 | [발급 순서 검사](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/tests/e2e/test_webhooks.py) |
-| SC-05 응답 유실 | [발송 접수 직후 종료](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/tests/e2e/test_shutdown.py) |
-| SC-06 취소 후 과거 이벤트 | [취소와 늦은 변경 통지](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/tests/e2e/test_webhooks.py) |
-| SC-07 정비 우선순위 | [화면 집계 검사](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/frontend/src/app/ReadinessSummary.test.tsx) |
+| SC-01 정상 예약 | [U04 상세 판정](https://github.com/kyhsa93/stay-ready/blob/fbe8ca0ce8f82c6dafa191e92eb2cf52b1184ea9/tests/e2e/test_operator.py) |
+| SC-02·03 정상 승인과 후보 선점 | [브라우저 검사](https://github.com/kyhsa93/stay-ready/blob/fbe8ca0ce8f82c6dafa191e92eb2cf52b1184ea9/tests/compose_browser.py) · [실행 방법](https://github.com/kyhsa93/stay-ready/blob/fbe8ca0ce8f82c6dafa191e92eb2cf52b1184ea9/docs/operator-demo.md) |
+| SC-04 기존 권한 회수 확인 | [발급 순서 검사](https://github.com/kyhsa93/stay-ready/blob/fbe8ca0ce8f82c6dafa191e92eb2cf52b1184ea9/tests/e2e/test_webhooks.py) |
+| SC-05 응답 유실 | [발송 접수 직후 종료](https://github.com/kyhsa93/stay-ready/blob/fbe8ca0ce8f82c6dafa191e92eb2cf52b1184ea9/tests/e2e/test_shutdown.py) |
+| SC-06 취소 후 과거 이벤트 | [취소와 늦은 변경 통지](https://github.com/kyhsa93/stay-ready/blob/fbe8ca0ce8f82c6dafa191e92eb2cf52b1184ea9/tests/e2e/test_webhooks.py) |
+| SC-07 정비 우선순위 | [화면 집계 검사](https://github.com/kyhsa93/stay-ready/blob/fbe8ca0ce8f82c6dafa191e92eb2cf52b1184ea9/frontend/src/app/ReadinessSummary.test.tsx) |
 
-[전체 검사 색인](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/tests/README.md) · [운영 API 실행](E2E-REST) · [모의 API 실행](E2E-Service-API)
+[전체 검사 색인](https://github.com/kyhsa93/stay-ready/blob/fbe8ca0ce8f82c6dafa191e92eb2cf52b1184ea9/tests/README.md) · [운영 API 실행](E2E-REST) · [모의 API 실행](E2E-Service-API)
 
 [요구사항과 인수 기준](MVP-Requirements)의 SC 번호를 유지한다. 각 행은 독립된 테스트다. 변형이 여러 개인 행은 매번 같은 초기 상태로 되돌린 뒤 실행한다.
 

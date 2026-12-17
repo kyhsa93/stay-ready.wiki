@@ -1,10 +1,18 @@
 # 운영 화면 UI/UX 설계
 
-[프론트엔드 아키텍처](Frontend-Architecture) · [운영 시나리오](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/docs/scenarios.md) · [시각 명세](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/frontend/ui/design.md)
+[프론트엔드 아키텍처](Frontend-Architecture) · [운영 시나리오](https://github.com/kyhsa93/stay-ready/blob/fbe8ca0ce8f82c6dafa191e92eb2cf52b1184ea9/docs/scenarios.md) · [시각 명세](https://github.com/kyhsa93/stay-ready/blob/fbe8ca0ce8f82c6dafa191e92eb2cf52b1184ea9/frontend/ui/design.md)
 
 운영자가 **어떤 예약이 긴급한지, 무엇이 입실을 막는지, 지금 어떤 조치를 할 수 있는지** 순서대로 판단하도록 설계한다. 첫 화면에서 지점을 선택하면 당일 집계와 예약 목록을 한 화면에서 볼 수 있다. 아래 설계와 실제 화면을 비교할 때는 문서 끝의 기준 이미지를 사용한다.
 
-## 16시 입실 예약 A의 객실이 고장 났을 때
+## 미준비 사유와 처리 이력 읽기
+
+[기본 실습](User-Guide)에서 서울의 **SAMPLE-1205**는 **청소 미완료**, **SAMPLE-1207**은 **객실 사용 불가**로 표시된다. 예약 상세의 준비 조건을 열어 어느 항목에서 조치가 필요한지 확인한다.
+
+- 목록·상세·진행·재검사·이력에는 [공통 한국어 문구](https://github.com/kyhsa93/stay-ready/blob/main/frontend/src/app/reasons.ts)를 사용한다. 예를 들어 객실 고장과 기존 권한 회수가 함께 반영되면 **객실 사용 불가 · 현재 권한 누락**으로 표시할 수 있다.
+- [처리 이력](https://github.com/kyhsa93/stay-ready/blob/main/frontend/src/app/History.tsx)은 복수 사유를 나눠 표시하고 같은 문구는 한 번만 보여 준다. 미등록 사유는 **사유 확인 필요**로 표시한다. 대체 객실 제안의 식별자와 객실 정보는 그대로 유지한다.
+- **입실 준비 재검사 중**은 요청을 접수했다는 뜻이다. **재검사 완료** 뒤 실제 준비 판정과 조건을 확인한다. [화면별 사유 검증](https://github.com/kyhsa93/stay-ready/blob/main/tests/operator_ui/test_reasons.py)
+
+## 고정 데모 · 16시 입실 예약 A의 객실이 고장 났을 때
 
 | 시각 | 화면에서 확인할 내용 | 운영자의 다음 행동 |
 |---|---|---|
@@ -104,7 +112,7 @@
 - SC-07 · AC-07에서 정비 미완료 상태를 유지하며 14시 정각 일반 대기, 14시 00분 01초 주의, 15시 30분 정각 긴급으로 표시가 바뀐다.
 - SC-08 · AC-08에서 긴급 사유 아래에 ‘대체 가능한 객실이 없습니다’를 표시한다. 후보가 없으면 승인과 재발송을 제공하지 않는다.
 
-[독립 UI 검토](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/docs/ui-review.md) 시 여섯 크기에서 다음 상태를 각각 확인한다. 긴 한국어 사유 120자와 공백 없는 예약 ID 64자는 행 높이를 늘려 줄바꿈하고 객실 번호와 조작을 가리지 않는다. 빈 목록은 결과 영역 안에 ‘조건에 맞는 예약이 없습니다’와 필터 해제를 둔다. 조회 실패는 같은 영역에서 오류 문구와 다시 조회를 제공하고 기존 선택으로 승인할 수 없게 한다. 작은 화면에서는 문구 아래에 버튼을, 넓은 화면에서는 오른쪽에 버튼을 배치한다. 로딩 중에는 ‘조회 중’을 알리고 0건으로 표시하지 않는다. 대화상자에서는 긴 문구를 끝까지 읽은 뒤에도 두 버튼에 키보드로 도달할 수 있어야 한다.
+[독립 UI 검토](https://github.com/kyhsa93/stay-ready/blob/fbe8ca0ce8f82c6dafa191e92eb2cf52b1184ea9/docs/ui-review.md) 시 여섯 크기에서 다음 상태를 각각 확인한다. 긴 한국어 사유 120자와 공백 없는 예약 ID 64자는 행 높이를 늘려 줄바꿈하고 객실 번호와 조작을 가리지 않는다. 빈 목록은 결과 영역 안에 ‘조건에 맞는 예약이 없습니다’와 필터 해제를 둔다. 조회 실패는 같은 영역에서 오류 문구와 다시 조회를 제공하고 기존 선택으로 승인할 수 없게 한다. 작은 화면에서는 문구 아래에 버튼을, 넓은 화면에서는 오른쪽에 버튼을 배치한다. 로딩 중에는 ‘조회 중’을 알리고 0건으로 표시하지 않는다. 대화상자에서는 긴 문구를 끝까지 읽은 뒤에도 두 버튼에 키보드로 도달할 수 있어야 한다.
 
 ## 운영 화면 예시
 
@@ -112,12 +120,12 @@
 
 ### 입실 목록에서 문제 예약 찾기
 
-![입실 목록에서 문제 예약 찾기](https://github.com/kyhsa93/stay-ready/raw/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/frontend/ui/baselines/arrivals-1280x720.png)
+![입실 목록에서 문제 예약 찾기](https://github.com/kyhsa93/stay-ready/raw/fbe8ca0ce8f82c6dafa191e92eb2cf52b1184ea9/frontend/ui/baselines/arrivals-1280x720.png)
 
 ### 승인 전에 이전 객실과 새 객실 대조
 
-![승인 전에 이전 객실과 새 객실 대조](https://github.com/kyhsa93/stay-ready/raw/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/frontend/ui/baselines/approval-dialog-1280x720.png)
+![승인 전에 이전 객실과 새 객실 대조](https://github.com/kyhsa93/stay-ready/raw/fbe8ca0ce8f82c6dafa191e92eb2cf52b1184ea9/frontend/ui/baselines/approval-dialog-1280x720.png)
 
 ### 후보 선점으로 제안이 만료된 경우
 
-![후보 선점으로 제안이 만료된 경우](https://github.com/kyhsa93/stay-ready/raw/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/frontend/ui/baselines/approval-stale-1280x720.png)
+![후보 선점으로 제안이 만료된 경우](https://github.com/kyhsa93/stay-ready/raw/fbe8ca0ce8f82c6dafa191e92eb2cf52b1184ea9/frontend/ui/baselines/approval-stale-1280x720.png)

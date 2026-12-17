@@ -10,17 +10,17 @@ flowchart LR
   F -->|운영 API| B[Spring Boot]
   B -->|기동 시 설정 조회| L[LocalStack Secrets Manager]
   B --> D[(MySQL)]
-  subgraph SIM[시뮬레이션 모드]
-    G[사건 생성기] --> S[모의 서비스 4개]
-  end
+  G[사건 생성기 · 프로필 전용] -.-> S[모의 서비스 4개 · 모든 모드]
   B -->|원본 조회와 명령| S
   S -->|웹훅| B
   S --> D
 ```
 
-기본 모드는 예제 예약을 조회한다. demo·random·chaos는 simulator 컨테이너 하나에서 PMS(8101), 정비(8102), 출입(8103), 안내(8104)를 실행한다. PMS는 배정, 정비는 고장과 검수, 출입은 권한, 안내는 발송 기록을 관리한다. MySQL은 함께 사용하며 StayReady는 외부 사실을 각 서비스의 API와 웹훅으로 확인한다. [네트워크 구성](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/simulator/compose.md)
+기본 모드와 demo·random·chaos 모두 `simulator` 컨테이너 하나에서 PMS(8101), 정비(8102), 출입(8103), 안내(8104)를 실행한다. PMS는 배정, 정비는 고장과 검수, 출입은 권한, 안내는 발송 기록을 관리한다. MySQL은 함께 사용하며 StayReady는 외부 사실을 각 서비스의 API와 웹훅으로 확인한다. [네트워크 구성](https://github.com/kyhsa93/stay-ready/blob/fbe8ca0ce8f82c6dafa191e92eb2cf52b1184ea9/simulator/compose.md)
 
-## 1203호에서 1205호로
+기본 환경에서는 서버와 모의 서비스가 같은 UTC 기준 시각을 사용한다. 서버는 시작할 때 시크릿을 한 번 읽고, 매분 원본을 다시 확인한다. 마지막 성공 관측이 120초 이상 지나면 해당 조건을 미확인으로 판정한다. 무작위 사건 생성과 제어 API는 꺼져 있다. [기본 예제](User-Guide)에서는 운영자가 1207호에서 1209호로 변경을 승인할 수 있다.
+
+## 고정 데모 · 1203호에서 1205호로
 
 ```mermaid
 sequenceDiagram
@@ -46,4 +46,4 @@ sequenceDiagram
   end
 ```
 
-승인 저장 후에도 PMS가 경합을 감지할 수 있다. 최종 배정과 이전 권한 회수가 확인되기 전에는 새 권한을 발급하지 않는다. [승인 후 경합 검사](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/tests/e2e/test_change_recovery.py)
+승인 저장 후에도 PMS가 경합을 감지할 수 있다. 최종 배정과 이전 권한 회수가 확인되기 전에는 새 권한을 발급하지 않는다. [승인 후 경합 검사](https://github.com/kyhsa93/stay-ready/blob/fbe8ca0ce8f82c6dafa191e92eb2cf52b1184ea9/tests/e2e/test_change_recovery.py)

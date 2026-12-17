@@ -2,12 +2,12 @@
 
 ## 현재 서버에 적용하는 순서
 
-아래 DDL 전문은 **기준 스키마 30개 테이블**이다. 현재 서버에는 두 보완 SQL도 필요하다. [Compose 초기화 설정](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/compose.yaml)은 빈 볼륨에서 다음 순서를 자동으로 적용한다. 이미 초기화된 DB에 전체 스크립트를 다시 실행하지 않는다.
+아래 DDL 전문은 **기준 스키마 30개 테이블**이다. 현재 서버에는 두 보완 SQL도 필요하다. [Compose 초기화 설정](https://github.com/kyhsa93/stay-ready/blob/fbe8ca0ce8f82c6dafa191e92eb2cf52b1184ea9/compose.yaml)은 빈 볼륨에서 다음 순서를 자동으로 적용한다. 이미 초기화된 DB에 전체 스크립트를 다시 실행하지 않는다.
 
-1. [기본 스키마](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/database/schema.sql)를 적용한다. 아래 전문을 직접 적용했다면 이 단계를 건너뛴다.
-2. [Inbox 재시도](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/contracts/events/inbox-retry.sql)로 구독자별 실패를 기록하는 `subscriber_retry`를 생성한다.
-3. [Outbox 격리](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/contracts/events/outbox-quarantine.sql)로 `event_outbox.quarantine_reason`을 추가한다.
-4. [지점](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/database/properties.sql)을 등록한다. [예제 예약](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/database/examples.sql)은 기본 모드에서만 적용한다.
+1. [기본 스키마](https://github.com/kyhsa93/stay-ready/blob/fbe8ca0ce8f82c6dafa191e92eb2cf52b1184ea9/database/schema.sql)를 적용한다. 아래 전문을 직접 적용했다면 이 단계를 건너뛴다.
+2. [Inbox 재시도](https://github.com/kyhsa93/stay-ready/blob/fbe8ca0ce8f82c6dafa191e92eb2cf52b1184ea9/contracts/events/inbox-retry.sql)로 구독자별 실패를 기록하는 `subscriber_retry`를 생성한다.
+3. [Outbox 격리](https://github.com/kyhsa93/stay-ready/blob/fbe8ca0ce8f82c6dafa191e92eb2cf52b1184ea9/contracts/events/outbox-quarantine.sql)로 `event_outbox.quarantine_reason`을 추가한다.
+4. [지점](https://github.com/kyhsa93/stay-ready/blob/fbe8ca0ce8f82c6dafa191e92eb2cf52b1184ea9/database/properties.sql)을 등록한다. [예제 예약](https://github.com/kyhsa93/stay-ready/blob/fbe8ca0ce8f82c6dafa191e92eb2cf52b1184ea9/database/examples.sql)은 기본 모드의 새 볼륨에만 적용한다. 서울 3건·부산 2건의 예약과 모의 원본을 함께 등록한다. 서울 1207호의 고장과 변경 검토 이력을 초기화하고 1209호는 비워 둔다. 기존 볼륨을 보존하면서 새 예제를 사용하려면 [새 프로젝트 실행 절차](User-Guide)를 따른다.
 
 기준 DDL만 적용한 빈 실습 DB를 보완할 때는 저장소 루트에서 다음을 한 번 실행한다. 로컬 MySQL 클라이언트가 접속할 수 있는 독립 DB를 가정한다. Compose DB는 호스트에 포트를 공개하지 않는다.
 
