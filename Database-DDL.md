@@ -2,14 +2,16 @@
 
 ## 현재 서버에 적용하는 순서
 
-아래 DDL 전문은 **기준 스키마 30개 테이블**이다. 현재 서버에는 두 보완 SQL도 필요하다. [Compose 초기화 설정](https://github.com/kyhsa93/stay-ready/blob/fbe8ca0ce8f82c6dafa191e92eb2cf52b1184ea9/compose.yaml)은 빈 볼륨에서 다음 순서를 자동으로 적용한다. 이미 초기화된 DB에 전체 스크립트를 다시 실행하지 않는다.
+아래 전문은 30개 테이블로 구성된 기준 스키마다. [Compose](https://github.com/kyhsa93/stay-ready/blob/e0aeb5b3745f7f4de810c362d2191524c02006b5/compose.yaml)는 새 볼륨에서 다음 파일을 순서대로 적용한다.
 
-1. [기본 스키마](https://github.com/kyhsa93/stay-ready/blob/fbe8ca0ce8f82c6dafa191e92eb2cf52b1184ea9/database/schema.sql)를 적용한다. 아래 전문을 직접 적용했다면 이 단계를 건너뛴다.
-2. [Inbox 재시도](https://github.com/kyhsa93/stay-ready/blob/fbe8ca0ce8f82c6dafa191e92eb2cf52b1184ea9/contracts/events/inbox-retry.sql)로 구독자별 실패를 기록하는 `subscriber_retry`를 생성한다.
-3. [Outbox 격리](https://github.com/kyhsa93/stay-ready/blob/fbe8ca0ce8f82c6dafa191e92eb2cf52b1184ea9/contracts/events/outbox-quarantine.sql)로 `event_outbox.quarantine_reason`을 추가한다.
-4. [지점](https://github.com/kyhsa93/stay-ready/blob/fbe8ca0ce8f82c6dafa191e92eb2cf52b1184ea9/database/properties.sql)을 등록한다. [예제 예약](https://github.com/kyhsa93/stay-ready/blob/fbe8ca0ce8f82c6dafa191e92eb2cf52b1184ea9/database/examples.sql)은 기본 모드의 새 볼륨에만 적용한다. 서울 3건·부산 2건의 예약과 모의 원본을 함께 등록한다. 서울 1207호의 고장과 변경 검토 이력을 초기화하고 1209호는 비워 둔다. 기존 볼륨을 보존하면서 새 예제를 사용하려면 [새 프로젝트 실행 절차](User-Guide)를 따른다.
+1. [기본 스키마](https://github.com/kyhsa93/stay-ready/blob/e0aeb5b3745f7f4de810c362d2191524c02006b5/database/schema.sql)는 입실 목록과 대기열 인덱스를 포함한다.
+2. [수신 재시도](https://github.com/kyhsa93/stay-ready/blob/e0aeb5b3745f7f4de810c362d2191524c02006b5/contracts/events/inbox-retry.sql)와 [미처리 키](https://github.com/kyhsa93/stay-ready/blob/e0aeb5b3745f7f4de810c362d2191524c02006b5/database/pending.sql)를 적용한다. 각 구독자가 처리할 이벤트 키는 수신·처리 기록과 같은 트랜잭션에서 갱신한다.
+3. [발신 격리](https://github.com/kyhsa93/stay-ready/blob/e0aeb5b3745f7f4de810c362d2191524c02006b5/contracts/events/outbox-quarantine.sql)로 발신 실패 사유를 보존한다.
+4. [두 지점](https://github.com/kyhsa93/stay-ready/blob/e0aeb5b3745f7f4de810c362d2191524c02006b5/database/properties.sql)과 [예제](https://github.com/kyhsa93/stay-ready/blob/e0aeb5b3745f7f4de810c362d2191524c02006b5/database/examples.sql)를 등록한다. 기본 Compose는 기존 볼륨도 기본 지점만 있고 업무 데이터가 비어 있으면 서울 3건과 부산 2건을 한 번 추가한다. 상세 조건과 입실일 확인은 [사용법](User-Guide)을 따른다.
 
-기준 DDL만 적용한 빈 실습 DB를 보완할 때는 저장소 루트에서 다음을 한 번 실행한다. 로컬 MySQL 클라이언트가 접속할 수 있는 독립 DB를 가정한다. Compose DB는 호스트에 포트를 공개하지 않는다.
+## 기존 데이터베이스
+
+전체 초기화 SQL을 다시 실행하지 않는다. 작업 전 백업하고 쓰기 주체를 정지한다. 기준 DDL 전문만 적용한 경우 아래 두 필수 보완 SQL을 각각 한 번 적용한다. 기존 Compose에서 이미 적용했다면 건너뛴다.
 
 ```sh
 mysql -u root -p stayready < contracts/events/inbox-retry.sql
@@ -21,7 +23,11 @@ SHOW TABLES LIKE 'subscriber_retry';
 SHOW COLUMNS FROM event_outbox LIKE 'quarantine_reason';
 ```
 
-각 조회에서 한 행이 나와야 한다. 보완 후 기본 테이블은 31개다. [격리 동작과 검증](Domain-Events)
+각 조회에서 한 행이 나와야 한다. 두 필수 보완 후 기본 테이블은 31개다. 전체 초기화 시에는 미처리 키 테이블까지 32개와 준비 상태 뷰 1개다.
+
+기존 볼륨의 성능 개선은 [대기열 인덱스](https://github.com/kyhsa93/stay-ready/blob/e0aeb5b3745f7f4de810c362d2191524c02006b5/database/queue-indexes.sql)와 [입실 인덱스](https://github.com/kyhsa93/stay-ready/blob/e0aeb5b3745f7f4de810c362d2191524c02006b5/database/arrival-index.sql)를 해당 DB에 적용한다. 미처리 키는 관리자가 트리거·뷰 권한을 확인한 후 [재구성·검증 절차](https://github.com/kyhsa93/stay-ready/blob/e0aeb5b3745f7f4de810c362d2191524c02006b5/tests/README.md)의 #462 절을 따른다. 준비 뷰가 없는 동안은 서버가 기존 수신 이력을 대조한다.
+
+[격리 동작과 검증](Domain-Events)
 
 ## 기준 DDL 단독 검증
 
