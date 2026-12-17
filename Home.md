@@ -63,6 +63,10 @@
 
 하루 1,200건을 건당 30초씩 확인하면 10시간이 걸린다. 이 중 5%인 60건만 건당 2분씩 검토하면 2시간이 걸린다. 이 가정에서 수동 확인 시간은 80% 줄어든다. 이는 복구 작업과 오탐 처리 비용을 제외한 예시 계산이다. 실험에서는 예외 비율과 검토 시간을 바꿔 보고, 잘못된 객실 안내나 미탐이 발생한 사례를 별도로 보고한다.
 
+## 운영 화면 설계
+
+[UI/UX 설계와 화면 흐름](UI-UX-Design) · [프론트엔드 아키텍처와 API 연동](Frontend-Architecture)
+
 ## 개발 워크플로
 
 [단계별 담당과 실행 방법](https://github.com/kyhsa93/stay-ready/blob/main/docs/workflow.md) · [작업 현황](https://github.com/kyhsa93/stay-ready/issues) · [에이전트 작업 규칙](https://github.com/kyhsa93/stay-ready/blob/main/AGENTS.md)
