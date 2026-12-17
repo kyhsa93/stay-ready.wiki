@@ -74,3 +74,13 @@ GuestNoticeDispatched에 연결된 준비 검사를 마치면 ReadinessCase는 �
 ## 명령 응답과 웹훅의 도착 경합
 
 같은 작업 키·대상·배정에 원본 성공 웹훅이 먼저 도착하면 해당 작업을 성공으로 확정한다. 이후 도착한 접수 응답(pending) 또는 전송 시간 초과는 이미 확인한 성공을 되돌리지 않는다. 성공과 영구 실패처럼 양립할 수 없는 최종 결과가 도착하면 후속 명령을 중복 생성하지 않고 원본 작업 GET으로 대조해 이력을 남긴다. 예약 취소 반영 시 진행 중인 검사의 커밋 권한도 무효화한다. 취소 전 시작한 검사는 실행 기록에 excluded를 남기고 준비 완료나 신규 작업을 발행하지 않는다.
+
+## 전달 실패와 재처리
+
+내부 Outbox는 일시적 수신 실패 시 1초, 3초 간격으로 재시도하고 세 번째 실패에서 격리한다. 같은 키의 본문 충돌은 재처리를 거부한다. Inbox는 구독자별로 시도 횟수와 다음 실행 시각을 보존해 실패한 구독자를 구분한다. [진단 쿼리](Operations) · [저장소 구현](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/backend/src/main/kotlin/stayready/delivery/infrastructure/JdbcEventStore.kt)
+
+JDK 21과 Docker 환경에서 아래 테스트로 수동 복구와 재시작을 검증한다. 실행 중인 프로젝트의 데이터를 변경하는 명령이 아니다.
+
+```sh
+(cd backend && ./gradlew test --tests stayready.OutboxRecoveryTests --tests stayready.InboxRecoveryTests)
+```

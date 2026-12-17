@@ -1,8 +1,8 @@
 # 운영 화면 UI/UX 설계
 
-[프론트엔드 아키텍처](Frontend-Architecture) · [운영 시나리오](https://github.com/kyhsa93/stay-ready/blob/8626280e22c7c9e8e18ce76c93cadc8df8e5e10d/docs/scenarios.md) · [시각 명세](https://github.com/kyhsa93/stay-ready/blob/8626280e22c7c9e8e18ce76c93cadc8df8e5e10d/frontend/ui/design.md)
+[프론트엔드 아키텍처](Frontend-Architecture) · [운영 시나리오](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/docs/scenarios.md) · [시각 명세](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/frontend/ui/design.md)
 
-운영자가 **어떤 예약이 긴급한지, 무엇이 입실을 막는지, 지금 어떤 조치를 할 수 있는지** 순서대로 판단하도록 설계한다. 첫 화면에서 지점을 선택하면 당일 집계와 예약 목록을 한 화면에서 볼 수 있다. 이 문서의 화면 예시는 8626280 기준 구현 전 설계다.
+운영자가 **어떤 예약이 긴급한지, 무엇이 입실을 막는지, 지금 어떤 조치를 할 수 있는지** 순서대로 판단하도록 설계한다. 첫 화면에서 지점을 선택하면 당일 집계와 예약 목록을 한 화면에서 볼 수 있다. 아래 설계와 실제 화면을 비교할 때는 문서 끝의 기준 이미지를 사용한다.
 
 ## 16시 입실 예약 A의 객실이 고장 났을 때
 
@@ -104,4 +104,20 @@
 - SC-07 · AC-07에서 정비 미완료 상태를 유지하며 14시 정각 일반 대기, 14시 00분 01초 주의, 15시 30분 정각 긴급으로 표시가 바뀐다.
 - SC-08 · AC-08에서 긴급 사유 아래에 ‘대체 가능한 객실이 없습니다’를 표시한다. 후보가 없으면 승인과 재발송을 제공하지 않는다.
 
-[독립 UI 검토](https://github.com/kyhsa93/stay-ready/blob/8626280e22c7c9e8e18ce76c93cadc8df8e5e10d/docs/ui-review.md) 시 여섯 크기에서 다음 상태를 각각 확인한다. 긴 한국어 사유 120자와 공백 없는 예약 ID 64자는 행 높이를 늘려 줄바꿈하고 객실 번호와 조작을 가리지 않는다. 빈 목록은 결과 영역 안에 ‘조건에 맞는 예약이 없습니다’와 필터 해제를 둔다. 조회 실패는 같은 영역에서 오류 문구와 다시 조회를 제공하고 기존 선택으로 승인할 수 없게 한다. 작은 화면에서는 문구 아래에 버튼을, 넓은 화면에서는 오른쪽에 버튼을 배치한다. 로딩 중에는 ‘조회 중’을 알리고 0건으로 표시하지 않는다. 대화상자에서는 긴 문구를 끝까지 읽은 뒤에도 두 버튼에 키보드로 도달할 수 있어야 한다.
+[독립 UI 검토](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/docs/ui-review.md) 시 여섯 크기에서 다음 상태를 각각 확인한다. 긴 한국어 사유 120자와 공백 없는 예약 ID 64자는 행 높이를 늘려 줄바꿈하고 객실 번호와 조작을 가리지 않는다. 빈 목록은 결과 영역 안에 ‘조건에 맞는 예약이 없습니다’와 필터 해제를 둔다. 조회 실패는 같은 영역에서 오류 문구와 다시 조회를 제공하고 기존 선택으로 승인할 수 없게 한다. 작은 화면에서는 문구 아래에 버튼을, 넓은 화면에서는 오른쪽에 버튼을 배치한다. 로딩 중에는 ‘조회 중’을 알리고 0건으로 표시하지 않는다. 대화상자에서는 긴 문구를 끝까지 읽은 뒤에도 두 버튼에 키보드로 도달할 수 있어야 한다.
+
+## 운영 화면 예시
+
+0875b8c의 브라우저 시각 회귀 검사에 사용하는 1280×720 기준 이미지다. 가상 데이터에 따라 실제 목록과 시각은 달라질 수 있다.
+
+### 입실 목록에서 문제 예약 찾기
+
+![입실 목록에서 문제 예약 찾기](https://github.com/kyhsa93/stay-ready/raw/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/frontend/ui/baselines/arrivals-1280x720.png)
+
+### 승인 전에 이전 객실과 새 객실 대조
+
+![승인 전에 이전 객실과 새 객실 대조](https://github.com/kyhsa93/stay-ready/raw/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/frontend/ui/baselines/approval-dialog-1280x720.png)
+
+### 후보 선점으로 제안이 만료된 경우
+
+![후보 선점으로 제안이 만료된 경우](https://github.com/kyhsa93/stay-ready/raw/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/frontend/ui/baselines/approval-stale-1280x720.png)

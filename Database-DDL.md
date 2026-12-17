@@ -1,5 +1,30 @@
 # MVP 데이터베이스 DDL
 
+## 현재 서버에 적용하는 순서
+
+아래 DDL 전문은 **기준 스키마 30개 테이블**이다. 현재 서버에는 두 보완 SQL도 필요하다. [Compose 초기화 설정](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/compose.yaml)은 빈 볼륨에서 다음 순서를 자동으로 적용한다. 이미 초기화된 DB에 전체 스크립트를 다시 실행하지 않는다.
+
+1. [기본 스키마](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/database/schema.sql)를 적용한다. 아래 전문을 직접 적용했다면 이 단계를 건너뛴다.
+2. [Inbox 재시도](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/contracts/events/inbox-retry.sql)로 구독자별 실패를 기록하는 `subscriber_retry`를 생성한다.
+3. [Outbox 격리](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/contracts/events/outbox-quarantine.sql)로 `event_outbox.quarantine_reason`을 추가한다.
+4. [지점](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/database/properties.sql)을 등록한다. [예제 예약](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/database/examples.sql)은 기본 모드에서만 적용한다.
+
+기준 DDL만 적용한 빈 실습 DB를 보완할 때는 저장소 루트에서 다음을 한 번 실행한다. 로컬 MySQL 클라이언트가 접속할 수 있는 독립 DB를 가정한다. Compose DB는 호스트에 포트를 공개하지 않는다.
+
+```sh
+mysql -u root -p stayready < contracts/events/inbox-retry.sql
+mysql -u root -p stayready < contracts/events/outbox-quarantine.sql
+```
+
+```sql
+SHOW TABLES LIKE 'subscriber_retry';
+SHOW COLUMNS FROM event_outbox LIKE 'quarantine_reason';
+```
+
+각 조회에서 한 행이 나와야 한다. 보완 후 기본 테이블은 31개다. [격리 동작과 검증](Domain-Events)
+
+## 기준 DDL 단독 검증
+
 기준 버전은 **MySQL Community Server 26.10.0.1 (Innovation GA)**이다(2026-12-16 확인). [공식 다운로드](https://dev.mysql.com/downloads/mysql/) · [릴리스 노트](https://dev.mysql.com/doc/relnotes/mysql/26.10/en/)
 
 [DDL 전문](#ddl-전문)을 mvp.sql로 저장하고 전용 빈 데이터베이스에 mysql 클라이언트로 한 번 적용한다. 각 DDL 문이 개별 커밋되므로 적용 실패 시 오류를 수정하고 빈 스키마에서 다시 검증한다.

@@ -1,5 +1,15 @@
 # REST API E2E 인수 케이스
 
+## 실행과 판정
+
+Git, Bash, JDK 21, Python 3.12 이상과 venv, Docker를 준비한다. 저장소 루트에서 아래 명령으로 [개별 검사](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/tests/e2e/test_operator.py)를 실행한다. 전체 검사는 `bash tools/e2e/run.sh`를 사용한다.
+
+```sh
+bash tools/e2e/run.sh -k test_u01_properties -v
+```
+
+[실행기](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/tools/e2e/run.sh)는 임시 환경을 구성한다. HTTP 사례는 별도 MySQL과 로컬 모의 서비스를 사용하므로 실행 중인 Compose에 요청할 필요가 없다. [테스트 환경과 DB 검증](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/tests/e2e/README.md)
+
 실제 HTTP 클라이언트에서 StayReady와 네 모의 서비스에 요청하고 별도 MySQL 연결로 커밋된 데이터를 읽는다. 각 행과 행에 열거한 변형은 초기 데이터를 복구한 뒤 **각각 독립 실행**한다. 응답만 일치하거나 최종 행 개수만 일치하면 통과 처리하지 않는다. [REST API](REST-API) · [이벤트 본문](Domain-Events) · [MySQL DDL](Database-DDL) · [업무 시나리오](Test-Scenarios)
 
 ## 실행 조건과 DB 대조 방법

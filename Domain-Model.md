@@ -121,3 +121,11 @@ PMS의 reservationVersion은 예약 수정마다 증가하며 승인 전 동시�
 배정 문제의 종료는 원인이 사라졌다는 뜻이다. 변경 건의 진행 여부는 별도로 보존한다. 미배정·중복이 해소된 직후에도 권한 정리가 남았으면 awaiting-confirmations에 머문다. 권한과 안내가 확인되고 해당 배정의 최신 최종 검사에서 ready가 되어야 completed다. 문제 종료만으로 대기 작업을 취소하지 않는다.
 
 후보 탐색에서 PMS 목록이 완전하고 후보별 정비 근거가 모두 최신일 때만 적격 후보 0건을 확정한다. 일부 정비 원본이 미확인이면 확인된 적격 후보만 제안할 수 있다. 확인된 적격 후보가 하나도 없으면 변경 건은 blocked이고 blockedReason은 candidate-source-unknown이다. 모든 후보의 부적격이 확인된 경우에는 no-eligible-room을 사용한다. 다음 주기 검사나 정비 변경 통지로 근거가 복원되면 같은 변경 건에서 다시 탐색한다. 새 제안의 승인 전에는 배정 변경과 고객 안내가 발생하지 않는다.
+
+## 모델별 구현 진입점
+
+- [ReadinessPolicy](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/backend/src/main/kotlin/stayready/readiness/domain/ReadinessPolicy.kt)에서 준비 판정 기준을 확인한다.
+- [RoomChange](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/backend/src/main/kotlin/stayready/change/domain/RoomChange.kt)에서 객실 변경 상태 전이 규칙을 확인한다.
+- [CandidatePolicy](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/backend/src/main/kotlin/stayready/change/domain/CandidatePolicy.kt)에서 후보 적격 조건을 확인한다.
+- [RecoveryPolicy](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/backend/src/main/kotlin/stayready/dispatch/domain/RecoveryPolicy.kt)에서 외부 작업 복구 기준을 확인한다.
+- [EvaluationRun](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/backend/src/main/kotlin/stayready/reporting/domain/EvaluationRun.kt)에서 평가 실행 모델을 확인한다.

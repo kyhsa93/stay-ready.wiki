@@ -1,5 +1,18 @@
 # MVP 테스트 시나리오
 
+## 대표 시나리오 실행 경로
+
+| 시나리오 | 자동화 검사 |
+|---|---|
+| SC-01 정상 예약 | [U04 상세 판정](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/tests/e2e/test_operator.py) |
+| SC-02·03 정상 승인과 후보 선점 | [브라우저 검사](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/tests/compose_browser.py) · [실행 방법](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/docs/operator-demo.md) |
+| SC-04 기존 권한 회수 확인 | [발급 순서 검사](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/tests/e2e/test_webhooks.py) |
+| SC-05 응답 유실 | [발송 접수 직후 종료](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/tests/e2e/test_shutdown.py) |
+| SC-06 취소 후 과거 이벤트 | [취소와 늦은 변경 통지](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/tests/e2e/test_webhooks.py) |
+| SC-07 정비 우선순위 | [화면 집계 검사](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/frontend/src/app/ReadinessSummary.test.tsx) |
+
+[전체 검사 색인](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/tests/README.md) · [운영 API 실행](E2E-REST) · [모의 API 실행](E2E-Service-API)
+
 [요구사항과 인수 기준](MVP-Requirements)의 SC 번호를 유지한다. 각 행은 독립된 테스트다. 변형이 여러 개인 행은 매번 같은 초기 상태로 되돌린 뒤 실행한다.
 
 ## 공통 준비

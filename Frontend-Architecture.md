@@ -1,8 +1,8 @@
 # 프론트엔드 아키텍처
 
-[운영 화면 UI/UX](UI-UX-Design) · [서버 아키텍처](Server-Architecture) · [설계 원문](https://github.com/kyhsa93/stay-ready/blob/8626280e22c7c9e8e18ce76c93cadc8df8e5e10d/docs/design.md) · [OpenAPI](https://github.com/kyhsa93/stay-ready/blob/8626280e22c7c9e8e18ce76c93cadc8df8e5e10d/contracts/stayready/openapi.yaml)
+[운영 화면 UI/UX](UI-UX-Design) · [서버 아키텍처](Server-Architecture) · [설계 원문](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/docs/design.md) · [OpenAPI](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/contracts/stayready/openapi.yaml)
 
-**8626280 기준 설계**다. Next.js 16, React 19, TypeScript와 [API 타입 생성 및 검사 도구](https://github.com/kyhsa93/stay-ready/blob/8626280e22c7c9e8e18ce76c93cadc8df8e5e10d/frontend/package.json)가 준비돼 있다. 이 시점의 `frontend/src`에는 생성 타입과 공개 진입점이 있으며 아래 화면·Route Handler·캐시 동작은 구현 대상이다.
+**0875b8c 구현 기준**으로 [운영 화면](https://github.com/kyhsa93/stay-ready/tree/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/frontend/src/app)과 [API 전달 경로](https://github.com/kyhsa93/stay-ready/tree/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/frontend/src/app/api/v1)를 확인할 수 있다. Next.js 서버가 모의 운영자 자격을 붙인다. 목록의 [사유 번역](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/frontend/src/app/reasons.ts), [승인 복구](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/frontend/src/app/ApprovalRecovery.tsx), [진행 조회](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/frontend/src/app/Progress.tsx), [재검사](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/frontend/src/app/Recheck.tsx)를 각각 확인한다. 아래 캐시·오류 처리 규칙은 설계 기준이며 실제 브라우저 검사는 [운영자 시연](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/docs/operator-demo.md)을 따른다.
 
 ## 요청 한 건이 지나가는 경로
 
@@ -50,7 +50,7 @@ U09는 운영자가 확인한 시점에만 실행한다. 승인 기록이 있어
 
 - 브라우저는 같은 출처의 Route Handler를 경유한다. UI에서 직접 fetch를 호출하지 않는다. 서버는 허용된 작업·메서드·경로 변수·쿼리·본문과 변경 요청의 출처를 확인한다.
 - 백엔드 주소와 모의 운영자 Bearer 값은 서버 전용 환경 변수로 관리한다. 브라우저 저장소, 번들, 직렬화된 속성과 로그에 자격을 남기지 않는다.
-- 서버 어댑터는 [생성 타입](https://github.com/kyhsa93/stay-ready/blob/8626280e22c7c9e8e18ce76c93cadc8df8e5e10d/frontend/src/shared/api/generated/stayready/openapi.ts)으로 요청을 구성하고 Zod로 성공·오류 본문을 검증한다. 상태 코드, 필수 값, 열거형, 날짜, 페이지 구조, 부모와 자식 ID를 확인한다. `Location`과 `changeHref`는 예상 경로와 대조한다.
+- 서버 어댑터는 [생성 타입](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/frontend/src/shared/api/generated/stayready/openapi.ts)으로 요청을 구성하고 Zod로 성공·오류 본문을 검증한다. 상태 코드, 필수 값, 열거형, 날짜, 페이지 구조, 부모와 자식 ID를 확인한다. `Location`과 `changeHref`는 예상 경로와 대조한다.
 - 계약에 맞지 않는 응답은 캐시에 저장하지 않는다. 읽기 실패에는 재조회를 제공하고 쓰기 결과가 불명확하면 아래 U07·U09 복구 절차를 따른다.
 
 ## 운영 API와 화면 동작
@@ -90,7 +90,7 @@ U09는 운영자가 확인한 시점에만 실행한다. 승인 기록이 있어
 
 1. 계약 변경 시 `frontend/`에서 `npm run api:generate` 후 `npm run api:check`로 생성물과 계약의 일치를 확인한다.
 2. `npm run architecture`와 `npm run typecheck`로 계층과 타입을 확인한다. `npm test`에서 MSW로 지연 응답, 409, 응답 유실, 잘못된 부모 ID와 폴링 종료를 검증한다.
-3. 실제 앱에 [화면 시나리오](https://github.com/kyhsa93/stay-ready/blob/8626280e22c7c9e8e18ce76c93cadc8df8e5e10d/frontend/ui/scenarios.ts)를 등록하고 `npm run build` 후 `npm run e2e`, `npm run accessibility`, `npm run ui`로 직접 진입·뒤로 가기·재조회와 중복 전송 여부를 확인한다.
-4. [구현 전 브라우저 테스트](https://github.com/kyhsa93/stay-ready/blob/8626280e22c7c9e8e18ce76c93cadc8df8e5e10d/tests/operator_ui/test_operator.py)는 가상 동작으로 문구와 요청 횟수의 위반을 검출한다. 제품 검증에서는 실제 화면의 네트워크 기록과 모의 서비스의 처리 횟수까지 대조한다.
+3. 실제 앱에 [화면 시나리오](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/frontend/ui/scenarios.ts)를 등록하고 `npm run build` 후 `npm run e2e`, `npm run accessibility`, `npm run ui`로 직접 진입·뒤로 가기·재조회와 중복 전송 여부를 확인한다.
+4. [구현 전 브라우저 테스트](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/tests/operator_ui/test_operator.py)는 가상 동작으로 문구와 요청 횟수의 위반을 검출한다. 제품 검증에서는 실제 화면의 네트워크 기록과 모의 서비스의 처리 횟수까지 대조한다.
 
-[검사 명령과 실행 환경](https://github.com/kyhsa93/stay-ready/blob/8626280e22c7c9e8e18ce76c93cadc8df8e5e10d/docs/frontend-checks.md) · [브라우저 테스트 절차](https://github.com/kyhsa93/stay-ready/blob/8626280e22c7c9e8e18ce76c93cadc8df8e5e10d/tests/README.md) · [UI 독립 검토](https://github.com/kyhsa93/stay-ready/blob/8626280e22c7c9e8e18ce76c93cadc8df8e5e10d/docs/ui-review.md)
+[검사 명령과 실행 환경](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/docs/frontend-checks.md) · [브라우저 테스트 절차](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/tests/README.md) · [UI 독립 검토](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/docs/ui-review.md)

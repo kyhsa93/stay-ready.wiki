@@ -2,7 +2,33 @@
 
 비대면 숙박 시설의 체크인 준비 상태를 자동으로 검증하고, 고객이 도착하기 전에 입실을 방해할 문제를 해결하도록 돕는 운영 도구다.
 
-[StayReady 사용법 · 데모 실행부터 객실 변경 승인까지](User-Guide) · [MVP 요구사항과 인수 기준](MVP-Requirements)
+## 처음 사용하는 경우
+
+- **예약 조회**는 새 기본 볼륨에서 `docker compose up --build --wait`를 실행하고 [운영 화면](http://127.0.0.1:3000/)에서 서울이나 부산을 선택한다.
+- **객실 변경 실습**은 [사용법](User-Guide)에 따라 별도 데모를 실행한다. 고장 접수부터 1205호 안내까지 확인할 수 있다.
+- **실행 중 문제가 생기면** [운영 및 장애 대응](Operations)에서 증상별 확인 순서를 찾는다.
+
+## 문서 찾기
+
+**시작하기**
+
+[사용법](User-Guide) · [실행 모드](Compose-Simulation) · [운영 및 장애 대응](Operations)
+
+**제품**
+
+[요구사항](MVP-Requirements) · [사용자 시나리오](Test-Scenarios) · [운영 화면](UI-UX-Design)
+
+**아키텍처**
+
+[시스템 구성](System-Overview) · [서버](Server-Architecture) · [프론트엔드](Frontend-Architecture) · [도메인 모델](Domain-Model) · [이벤트](Domain-Events)
+
+**기술 명세**
+
+[REST API](REST-API) · [데이터베이스](Database-DDL)
+
+**검증**
+
+[운영 API E2E](E2E-REST) · [서비스 간 E2E](E2E-Service-API) · [성능 및 안정성](Performance)
 
 ## 문제 가설
 
@@ -63,28 +89,6 @@
 
 하루 1,200건을 건당 30초씩 확인하면 10시간이 걸린다. 이 중 5%인 60건만 건당 2분씩 검토하면 2시간이 걸린다. 이 가정에서 수동 확인 시간은 80% 줄어든다. 이는 복구 작업과 오탐 처리 비용을 제외한 예시 계산이다. 실험에서는 예외 비율과 검토 시간을 바꿔 보고, 잘못된 객실 안내나 미탐이 발생한 사례를 별도로 보고한다.
 
-## 운영 화면 설계
-
-[UI/UX 설계와 화면 흐름](UI-UX-Design) · [프론트엔드 아키텍처와 API 연동](Frontend-Architecture)
-
-## 로컬 시뮬레이션
-
-[Docker Compose 외부 시스템과 무작위 웹훅 설계](Compose-Simulation)
-
 ## 개발 워크플로
 
 [단계별 담당과 실행 방법](https://github.com/kyhsa93/stay-ready/blob/main/docs/workflow.md) · [작업 현황](https://github.com/kyhsa93/stay-ready/issues) · [에이전트 작업 규칙](https://github.com/kyhsa93/stay-ready/blob/main/AGENTS.md)
-
-[요구사항별 테스트 시나리오](Test-Scenarios)
-
-[서버 코드 아키텍처와 요청 처리 흐름](Server-Architecture)
-
-[도메인 모델과 일관성 경계](Domain-Model)
-
-[도메인 이벤트와 통합 이벤트](Domain-Events)
-
-[운영 화면과 객실 변경 REST API](REST-API)
-
-[MVP 데이터베이스 DDL과 실행 방법](Database-DDL)
-
-[REST API E2E 요청·응답·DB 검증 케이스](E2E-REST) · [서비스 간 E2E 케이스](E2E-Service-API)

@@ -1,5 +1,17 @@
 # MVP 요구사항과 인수 기준
 
+## 구현 및 검증 근거
+
+아래 항목에는 구현과 자동화 검사가 있다. 각 링크는 검사 범위를 보여주며 전체 변형의 최신 통과 여부는 [실행 기록](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/tests/README.md)과 구분한다.
+
+| 요구사항 | 구현 범위 | 검증 근거 |
+|---|---|---|
+| REQ-01·02 | 당일 예약 판정과 준비 조건 | [예약 상세 및 관측 시각](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/tests/e2e/test_operator.py) |
+| REQ-03·04 | 미확인 사유와 우선순위 표시 | [화면 요약 검사](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/frontend/src/app/ReadinessSummary.test.tsx) · [상세 검사](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/frontend/src/app/ReservationDetail.test.tsx) |
+| REQ-05·06 | 고장 감지와 운영자 승인 | [실제 브라우저 시연 결과](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/docs/operator-demo.md) |
+| REQ-07·08 | 권한 회수와 신규 발급 순서, 응답 유실 복구 | [웹훅](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/tests/e2e/test_webhooks.py) · [재시작](Performance) |
+| REQ-09·10 | 취소 후 역순 이벤트와 이력 조회 | [취소 검사](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/tests/e2e/test_webhooks.py) · [U05](https://github.com/kyhsa93/stay-ready/blob/0875b8ce9c4f9a7a395d44352a5d310b70a227cf/tests/e2e/test_operator.py) |
+
 당일 체크인을 담당하는 지점 운영자는 입실에 문제가 있는 예약을 찾아 원인과 남은 시간을 확인하고 필요한 조치를 승인한다. 제품의 성공 조건은 입실 예정 시각까지 **최신 객실 배정, 출입 권한, 고객 안내가 서로 일치함을 확인하는 것**이다. [제품 기획안](Home)의 가상 운영 환경을 기준으로 한다.
 
 ## 준비 판정과 운영 화면

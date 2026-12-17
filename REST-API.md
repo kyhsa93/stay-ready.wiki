@@ -1,5 +1,16 @@
 # StayReady REST API v1
 
+## 로컬 조회 예시
+
+[사용법](User-Guide)의 기본 모드에서 첫 요청은 Next.js를 거친다. 두 번째 요청은 백엔드에 모의 운영자 토큰을 직접 전달한다. 토큰을 바꿨다면 기동할 때와 같은 환경 변수를 사용한다. 브라우저 코드에 토큰을 넣지 않는다.
+
+```sh
+curl -fsS http://127.0.0.1:3000/api/v1/properties
+curl -fsS -H "Authorization: Bearer ${STAYREADY_OPERATOR_TOKEN:-local-operator}" http://127.0.0.1:8080/api/v1/properties
+```
+
+두 응답에서 서울과 부산을 확인한다. 고정 데모에서 예약 A의 상세를 보려면 `curl -fsS http://127.0.0.1:13001/api/v1/properties/p1/arrivals/A`를 사용한다. [운영 API 검사](E2E-REST)
+
 지점 운영자는 당일 입실 현황을 조회하고, 문제가 있는 예약의 처리 근거를 확인한 뒤 제안된 객실 변경을 승인한다. 이 문서는 MVP 구현을 위한 HTTP 계약이다. 예약 생성·취소의 원본은 PMS이며, 지점 운영자는 예약의 준비 상태 재평가를 요청하고 객실 변경 제안을 승인할 수 있다. [요구사항](MVP-Requirements) · [도메인 모델](Domain-Model) · [이벤트 계약](Domain-Events)
 
 ## 경로와 공통 표현
