@@ -10,15 +10,19 @@
 
 ## 격리 테스트
 
+일반 예제는 상시 서비스 5개만 실행한다. 테스트 환경의 configure, seed, simulator, event-generator는 프로젝트별 빌드 이미지 한 개를 공유한다. 테스트 전용 볼륨에 모드별 DB와 가상 시계 기준을 보존한다.
+
 자동 사건이 필요한 검사만 별도 프로젝트에서 [테스트 전용 구성](https://github.com/kyhsa93/stay-ready/blob/main/tests/compose.simulation.yaml)을 추가한다. 고정 데모는 [사용법](User-Guide)을 따른다. 무작위 검사는 아래와 같이 실행한다. 장애 주입 검사는 새 프로젝트에 SIM_MODE=chaos와 해당 장애 설정을 사용한다.
 
 ```sh
 export SIM_MODE=random FRONTEND_PORT=0 BACKEND_PORT=0
 project=sr-test-$(date +%s)
-docker compose -f compose.yaml -f tests/compose.simulation.yaml -p "$project" up --build --wait
-docker compose -f compose.yaml -f tests/compose.simulation.yaml -p "$project" logs event-generator
-docker compose -f compose.yaml -f tests/compose.simulation.yaml -p "$project" down
+sh tools/simulation.sh "$project" up
+sh tools/simulation.sh "$project" logs event-generator
+sh tools/simulation.sh "$project" down
 ```
+
+테스트는 Compose v2.24.4 이상에서 일반 프로젝트와 다른 `sr-` 이름으로 실행한다. 스크립트의 up은 컨테이너를 재생성하며 데이터 볼륨을 보존한다. 일반 down을 잘못 사용했다면 같은 프로젝트로 스크립트의 down과 up을 차례로 실행한다. random·chaos에서는 프로세스 재시작마다 새 실행 ID와 한도를 적용한다. 진행 순번과 남은 한도를 유지하려면 재시작 대신 일시정지와 재개를 사용한다. 설정한 지점 수만큼 시드하며 운영자에게는 존재하는 지점 중 p1과 p2만 표시한다.
 
 ## 실행 구조
 

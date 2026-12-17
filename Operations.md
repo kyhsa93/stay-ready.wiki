@@ -34,7 +34,7 @@ docker compose -p "$project" up --build --wait
 
 LocalStack 한 개에서 `ready.d/local_secret.py`가 기동할 때마다 가상 시크릿을 등록한다. 내부 상태 검사에서 Secrets Manager 준비와 훅 성공을 확인하면 서버와 모의 서비스가 시작된다. 서버는 프로세스당 한 번만 시크릿을 읽는다. 상태 검사에서는 Secrets Manager API를 호출하지 않는다.
 
-LocalStack만 재시작해도 Compose 설정이 자동으로 복원된다. 이미 실행 중인 서버는 기존 값을 계속 사용한다. 서버도 재시작하려면 먼저 LocalStack의 정상 상태를 확인한다. 이전 버전의 `secret-init`이 남아 있다면 같은 프로젝트의 컨테이너 목록을 확인하고 위의 `down --remove-orphans` 절차를 한 번 실행한다.
+운영자 토큰을 바꾸면 같은 프로젝트에서 아래의 전체 기동 명령으로 설정을 갱신한다. LocalStack 교체 후 서버도 재시작한다. `restart --no-deps localstack`으로 LocalStack만 재시작해도 Compose 설정이 자동으로 복원된다. 이미 실행 중인 서버는 기존 값을 계속 사용한다. 서버도 재시작하려면 먼저 LocalStack의 정상 상태를 확인한다. 이전 버전의 `secret-init`이 남아 있다면 같은 프로젝트의 컨테이너 목록을 확인하고 위의 `down --remove-orphans` 절차를 한 번 실행한다.
 
 [사용법](User-Guide)에서 사용한 터미널에서 기존 프로젝트 이름과 DB 비밀번호를 유지한 채 실행한다. 프로젝트 이름을 직접 지정하지 않았다면 각 명령에서 `-p "$project"`를 생략한다.
 
@@ -46,19 +46,21 @@ curl -fsS "http://127.0.0.1:${FRONTEND_PORT:-3000}/api/v1/properties"
 
 훅이 실패하면 LocalStack은 `unhealthy`가 되고 새 서버와 모의 서비스의 기동이 차단된다. `docker compose -p "$project" logs localstack`에서 초기화 오류를 확인한다. 설정을 수정하고 같은 프로젝트에서 다시 기동한다. DB 볼륨은 유지한다. LocalStack에서만 변경한 값은 재시작 시 유지되지 않는다. 로그를 공유할 때는 시크릿 원문과 비밀번호를 제거한다.
 
+화면의 healthy는 페이지 응답 여부를 뜻한다. `docker compose -p "$project" exec -T frontend node /check-api.mjs`로 실제 지점 API를 한 번 확인한다. 401은 토큰, 403은 지점 접근 권한, 502는 서버 연결을 확인한다.
+
 ## 사건 전달 확인
 
 시뮬레이션 모드에서만 아래 명령을 실행한다. 로그 공유 전 인증값과 DB 초기화 비밀번호를 제거한다.
 
 ```sh
-docker compose -f compose.yaml -f tests/compose.simulation.yaml -p "$project" logs --tail 50 event-generator simulator
+sh tools/simulation.sh "$project" logs --tail 50 event-generator simulator
 ```
 
 random에서 계획과 실제 반영을 대조하려면 다음을 실행한다. 계획만 있고 committed가 없으면 원본 반영부터 확인한다. 반영 후에는 전달 시도, 수신 기록, 최종 안내 건수를 구분한다.
 
 ```sh
-docker compose -f compose.yaml -f tests/compose.simulation.yaml -p "$project" logs --no-log-prefix --no-color event-generator |
-  docker compose -f compose.yaml -f tests/compose.simulation.yaml -p "$project" exec -T simulator python -m simulator.trace
+sh tools/simulation.sh "$project" logs --no-log-prefix --no-color event-generator |
+  sh tools/simulation.sh "$project" exec -T simulator python -m simulator.trace
 ```
 
 ## 격리와 복구

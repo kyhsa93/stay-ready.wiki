@@ -4,7 +4,7 @@
 
 ## 실행 준비
 
-Git과 Docker Compose v2 이상이 필요하다. Docker 엔진을 켜고 기본 실습에는 3000·8080, 고정 데모에는 13001·18001 포트가 비어 있는지 확인한다. 첫 실행에는 이미지와 패키지를 내려받는다.
+Git과 Docker Compose v2.24.4 이상이 필요하다. Docker 엔진을 켜고 기본 실습에는 3000·8080, 고정 데모에는 13001·18001 포트가 비어 있는지 확인한다. 첫 실행에는 이미지와 패키지를 내려받는다.
 
 새 터미널에서 저장소를 내려받는다. 이미 최신 소스가 있다면 저장소 루트로 이동해 다음 코드 블록부터 실행한다.
 
@@ -19,9 +19,13 @@ cd stay-ready
 
 ```sh
 export FRONTEND_PORT=3000 BACKEND_PORT=8080
-project=sr-example-$(date +%s)
+project=example-$(date +%s)
 docker compose -p "$project" up --build --wait
+docker compose -p "$project" exec -T frontend node /check-api.mjs
+docker compose -p "$project" exec -T database sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u stayready stayready' < tools/examples.sql
 ```
+
+지점 조회가 200이고 예제 상태가 `today`인지 확인한다. `empty`는 기존 DB에 예약이 없는 상태이고 `past`는 입실일이 지났다는 뜻이다.
 
 [운영 화면](http://127.0.0.1:3000/)에서 지점을 선택한다. 입실일은 처음 기동한 날(한국 시간)이고 입실 시각은 16시다.
 
@@ -52,8 +56,8 @@ docker compose -p "$project" down
 export SIM_MODE=demo SIM_PROPERTY_COUNT=1 SIM_ROOM_COUNT=3 SIM_RESERVATION_COUNT=2
 export FRONTEND_PORT=13001 BACKEND_PORT=18001
 project=sr-demo-$(date +%s)
-docker compose -f compose.yaml -f tests/compose.simulation.yaml -p "$project" up --build --wait
-docker compose -f compose.yaml -f tests/compose.simulation.yaml -p "$project" logs event-generator
+sh tools/simulation.sh "$project" up
+sh tools/simulation.sh "$project" logs event-generator
 ```
 
 로그에 `eventId`가 나타나면 [운영 화면](http://127.0.0.1:13001/)을 연다. 이 예시의 13001 포트는 데모 전용이다.
@@ -85,7 +89,7 @@ docker compose -f compose.yaml -f tests/compose.simulation.yaml -p "$project" lo
 ### 4. 종료하거나 처음부터 다시 해 보기
 
 ```sh
-docker compose -f compose.yaml -f tests/compose.simulation.yaml -p "$project" down
+sh tools/simulation.sh "$project" down
 ```
 
 일반 종료 후에도 데이터 볼륨은 남는다. 처음부터 다시 실습하려면 1단계의 `export`부터 실행해 새 프로젝트 이름을 만든다. 다른 모드를 실행할 때는 새 터미널을 연다.
