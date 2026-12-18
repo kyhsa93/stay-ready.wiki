@@ -48,6 +48,10 @@ curl -fsS "http://127.0.0.1:${FRONTEND_PORT:-3000}/api/v1/properties"
 
 화면의 healthy는 페이지 응답 여부를 뜻한다. `docker compose -p "$project" exec -T frontend node /check-api.mjs`로 실제 지점 API를 한 번 확인한다. 401은 토큰, 403은 지점 접근 권한, 502는 서버 연결을 확인한다.
 
+## 입실 검사 교착 복구
+
+MySQL 1213과 SQLSTATE 40001로 검사 완료 트랜잭션이 롤백되면 수집한 근거를 재사용해 최초 포함 최대 3회 시도한다. 한도 도달 경고가 있으면 해당 검사 ID로 readiness_check 상태를 확인한다. 정기 검사는 요청 후 60초 이상 pending이면 작업자가 다시 처리할 수 있다. 최신 세대가 있으면 이전 검사는 superseded로 종료되며 superseded_by로 후속 검사를 확인할 수 있다.
+
 ## 사건 전달 확인
 
 시뮬레이션 모드에서만 아래 명령을 실행한다. 로그 공유 전 인증값과 DB 초기화 비밀번호를 제거한다.

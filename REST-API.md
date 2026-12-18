@@ -27,7 +27,7 @@ curl -fsS -H "Authorization: Bearer ${STAYREADY_OPERATOR_TOKEN:-local-operator}"
 | GET P/readiness-summary | 지점 현지의 오늘 | 200. localDate, asOf, total, ready, notReady, urgent. 취소는 제외하고 urgent는 우선순위로 별도 집계한다. |
 | GET P/arrivals | priority(예: urgent), readiness(ready 또는 not-ready) 선택. 함께 지정하면 두 조건을 모두 적용한다. | 200. 예약별 reservationId, checkInAt, roomId(미배정은 null), readiness, priority, reasonCodes. 입실 시각과 예약 ID 순으로 조회한다. |
 | GET R | 당일 유효 예약 ID | 200. 목록 항목에 reservationVersion, lastCheckedAt, conditions, recommendedAction, activeRoomChangeId를 더한다. 처리할 조치나 변경 건이 없으면 해당 값은 null이다. |
-| GET P/reservations/{reservationId}/history | 예약 ID. 취소되어 당일 목록에서 빠진 예약도 조회 가능하다. | 200. 최신순 항목에 occurredAt, kind, result, reason, operationKey, roomChangeId를 제공한다. 해당 없는 값은 null이다. |
+| GET P/reservations/{reservationId}/history | 예약 ID. 취소되어 당일 목록에서 빠진 예약도 조회 가능하다. | 200. 최신순 항목에 occurredAt, kind, result, reason, operationKey, roomChangeId를 제공한다. 외부 사건은 kind가 external-event이고 result가 received이며 event에 알림과 같은 공개 정보를 담는다. occurredAt은 수신 시각이다. 배정 변경 시 previousRoomId가 있으면 이동 전 객실과 현재 객실을 함께 표시한다. |
 | GET P/room-changes/{changeId} | 변경 건 ID | 200. reservationId, stage, blockedReason, proposals, operations. 각 제안에는 id, roomId, roomLabel, expectedReservationVersion, status가 있다. 작업별 kind, status, lastUpdatedAt을 제공한다. |
 
 예약 상세의 conditions는 reservation, assignment, housekeeping, access, notice 다섯 항목을 항상 포함한다. 각 항목의 status는 met, unmet, unknown 중 하나이며 reasonCode, lastConfirmedAt을 함께 제공한다. 확인 이력이 없으면 lastConfirmedAt은 null이다. 오래된 근거는 unknown으로 반환하고 전체 준비 완료를 해제한다. priority 값은 normal, watch, urgent다. 예를 들어 16시 입실 전 검수가 끝나지 않았다면 15:30의 정비 조건은 unmet이고 예약의 priority는 urgent다.
