@@ -2,12 +2,14 @@
 
 ## 현재 서버에 적용하는 순서
 
+최신 [스키마](https://github.com/kyhsa93/stay-ready/blob/main/database/schema.sql)는 알림 조회용 inbox_notifications 인덱스를 포함한다. 기존 볼륨에는 [추가 SQL](https://github.com/kyhsa93/stay-ready/blob/main/database/notification-index.sql)을 적용할 수 있다.
+
 아래 전문은 30개 테이블로 구성된 기준 스키마다. [Compose](https://github.com/kyhsa93/stay-ready/blob/e0aeb5b3745f7f4de810c362d2191524c02006b5/compose.yaml)는 새 볼륨에서 다음 파일을 순서대로 적용한다.
 
 1. [기본 스키마](https://github.com/kyhsa93/stay-ready/blob/e0aeb5b3745f7f4de810c362d2191524c02006b5/database/schema.sql)는 입실 목록과 대기열 인덱스를 포함한다.
 2. [수신 재시도](https://github.com/kyhsa93/stay-ready/blob/e0aeb5b3745f7f4de810c362d2191524c02006b5/contracts/events/inbox-retry.sql)와 [미처리 키](https://github.com/kyhsa93/stay-ready/blob/e0aeb5b3745f7f4de810c362d2191524c02006b5/database/pending.sql)를 적용한다. 각 구독자가 처리할 이벤트 키는 수신·처리 기록과 같은 트랜잭션에서 갱신한다.
 3. [발신 격리](https://github.com/kyhsa93/stay-ready/blob/e0aeb5b3745f7f4de810c362d2191524c02006b5/contracts/events/outbox-quarantine.sql)로 발신 실패 사유를 보존한다.
-4. [두 지점](https://github.com/kyhsa93/stay-ready/blob/e0aeb5b3745f7f4de810c362d2191524c02006b5/database/properties.sql)과 [예제](https://github.com/kyhsa93/stay-ready/blob/e0aeb5b3745f7f4de810c362d2191524c02006b5/database/examples.sql)를 등록한다. 기본 Compose는 기존 볼륨도 기본 지점만 있고 업무 데이터가 비어 있으면 서울 3건과 부산 2건을 한 번 추가한다. 상세 조건과 입실일 확인은 [사용법](User-Guide)을 따른다.
+4. [두 지점](https://github.com/kyhsa93/stay-ready/blob/e0aeb5b3745f7f4de810c362d2191524c02006b5/database/properties.sql)과 [예제](https://github.com/kyhsa93/stay-ready/blob/e0aeb5b3745f7f4de810c362d2191524c02006b5/database/examples.sql)를 등록한다. 기본 Compose는 기존 볼륨도 기본 지점만 있고 업무 데이터가 비어 있으면 기본 5건을 등록하고 모의 서비스가 예제를 추가해 지점별 20건을 채운다. 상세 조건과 입실일 확인은 [사용법](User-Guide)을 따른다.
 
 ## 기존 데이터베이스
 
